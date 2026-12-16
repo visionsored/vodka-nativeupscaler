@@ -53,10 +53,15 @@ jobs:
         run: |
           Push-Location launcher
           pnpm install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node --experimental-strip-types --test tests/settings-sections.test.mjs tests/localization.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Tauri's generate_context! embeds frontendDist even in Rust test builds.
+          pnpm run build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
           cargo test --locked --manifest-path launcher/src-tauri/Cargo.toml native_taau_profile_tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build and verify portable release
         shell: powershell
         run: .\scripts\build-release.ps1 -SkipInstaller
