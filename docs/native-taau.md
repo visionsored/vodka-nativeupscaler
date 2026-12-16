@@ -157,3 +157,33 @@ This is a conservative A/B candidate, not a GPU-tested quality improvement.
 The native pass has to execute for the preset to have an effect.
 The display-only prototype is still available separately, but do not
 combine it with the native filter during validation.
+
+## V0.4 — responsive temporal blend experiment
+
+Both CS_TAA2_Resolve containers were inspected as GFX10 machine code
+and translated DXIL. Each has a 0.98 literal in the same conditional blend
+between a current-neighborhood candidate and a reprojected, clipped
+candidate. The clamp and all existing rejection tests remain in place.
+The responsive preset changes that literal to 0.90 in each exact program,
+without touching its six output bindings, motion-vector or depth inputs,
+history formats, entity masks, frame statistics, exposure or dispatch size.
+The per-program cache digest includes the exact active replacement.
+
+```powershell
+$env:LARP_UPSCALER = 'off'
+$env:VODKA_TAAU_HISTORY = 'responsive'
+```
+
+This is a narrow, statically grounded temporal-weight experiment. It is
+not a new reconstruction algorithm or a measured ghosting fix. Reducing
+the contribution of the reprojected candidate may reduce persistence
+in the affected branch but can expose flicker or spatial softness. Validate
+against stock at the same actual output and internal resolution. Keep
+the original code with the variable unset. No extra GPU instructions
+or resources are requested by the patch.
+
+The two exact native code keys are 6a1b6cf61f3101fe (15616 bytes, literal
+at 0x363c) and 259cbf5868b3b5da (7552 bytes, literal at 0x16bc). Both
+original literals and their surrounding FMA instructions were confirmed
+in the uploaded containers. Shader execution and Windows compilation
+remain unverified.

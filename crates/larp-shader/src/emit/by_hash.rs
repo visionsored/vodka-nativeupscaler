@@ -181,6 +181,36 @@ fn taau_sharp_rules(len: usize, fnv: u64, rules: &'static [Code]) -> impl Iterat
     rules.iter().filter(move |r| r.len == len && r.fnv == fnv)
 }
 
+// Both 1.0.2.1 CS_TAA2_Resolve variants have the same guarded blend:
+// b = clamp(lerp(b_original, 0.98 * bound, rejection_branch), 0, bound)
+// (the clamp orders its endpoints when bound is negative). The first color
+// candidate derives from the current neighborhood; the second uses the
+// reprojected, neighborhood-clipped sample. This experiment reduces the
+// upper blend in that branch only. Do not alter history texture layouts,
+// motion vectors, exposure, statistics, entity masks or the UAV stores.
+const TAAU_HISTORY_RESPONSIVE: &[Code] = &[
+    Code {
+        len: 15616, fnv: 0x6a1b_6cf6_1f31_01fe,
+        from: 0x363c, to: 0x3640, words: &[0x3f66_6666], // 0.90 instead of 0.98
+        every_host: true,
+    },
+    Code {
+        len: 7552, fnv: 0x259c_bf58_68b3_b5da,
+        from: 0x16bc, to: 0x16c0, words: &[0x3f66_6666],
+        every_host: true,
+    },
+];
+
+fn taau_history_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| native_taau_launch()
+        && std::env::var("VODKA_TAAU_HISTORY").as_deref() == Ok("responsive"))
+}
+
+fn taau_history_rules(len: usize, fnv: u64, enabled: bool) -> impl Iterator<Item = &'static Code> {
+    TAAU_HISTORY_RESPONSIVE.iter().filter(move |r| enabled && r.len == len && r.fnv == fnv)
+}
+
 const S_NOP: u32 = 0xBF80_0000;
 
 /// The rules for a program's GFX10 code as stored, on this host, in the table's
@@ -193,6 +223,7 @@ fn code_rules_for(len: usize, fnv: u64) -> impl Iterator<Item = &'static Code> {
     code_rules_with(len, fnv, sun_tile_pack)
         .chain(water_tap_rules(len, fnv, water_taps_enabled))
         .chain(taau_sharp_rules(len, fnv, taau_sharp_profile()))
+        .chain(taau_history_rules(len, fnv, taau_history_enabled()))
 }
 
 fn code_rules_with(
@@ -1318,6 +1349,27 @@ mod tiled_shadow_tests {
 #[cfg(test)]
 mod native_taau_tests {
     use super::*;
+
+    #[test]
+    fn responsive_resolve_changes_only_the_known_blend_literal() {
+        for (len, key, at) in [
+            (15616, 0x6a1b_6cf6_1f31_01fe, 0x363c),
+            (7552, 0x259c_bf58_68b3_b5da, 0x16bc),
+        ] {
+            assert_eq!(taau_history_rules(len, key, false).count(), 0);
+            assert_eq!(taau_history_rules(len + 4, key, true).count(), 0);
+            assert_eq!(taau_history_rules(len, key ^ 1, true).count(), 0);
+            let mut original = vec![0u8; len];
+            original[at..at + 4].copy_from_slice(&0.98_f32.to_le_bytes());
+            let mut edited = original.clone();
+            apply_code_rules(&mut edited, taau_history_rules(len, key, true));
+            assert_eq!(&edited[at..at + 4], &0.90_f32.to_le_bytes());
+            assert_eq!(&edited[..at], &original[..at]);
+            assert_eq!(&edited[at + 4..], &original[at + 4..]);
+            assert!(feed_replacements(&mut Feed(blake3::Hasher::new()), taau_history_rules(len, key, true)));
+            assert!(!feed_replacements(&mut Feed(blake3::Hasher::new()), taau_history_rules(len, key, false)));
+        }
+    }
 
     #[test]
     fn native_sharpen_is_explicit_and_exactly_scoped() {
