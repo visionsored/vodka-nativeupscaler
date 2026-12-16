@@ -272,6 +272,40 @@ fn taau_history_detail_rules(len: usize, fnv: u64, enabled: bool) -> impl Iterat
     TAAU_HISTORY_DETAIL.iter().filter(move |r| enabled && r.len == len && r.fnv == fnv)
 }
 
+// V0.9: reprojected subpixel reconstruction in both CS_TAA2_Resolve
+// variants uses the same five-tap cubic kernel. Change both axes to a=-1,
+// retaining the original coordinate calculation, normalization, and
+// later neighborhood clipping. Independent from the spatial output pass
+// and temporal blend. Can increase ringing or shimmer; validate in motion.
+const TAAU_SUBPIXEL_DETAIL: &[Code] = &[
+    Code { len: 7552, fnv: 0x259cbf5868b3b5da, from: 0xc78, to: 0xc7c, words: &[0x40000000], every_host: true },
+    Code { len: 7552, fnv: 0x259cbf5868b3b5da, from: 0xc84, to: 0xc88, words: &[0x8ca24522], every_host: true },
+    Code { len: 7552, fnv: 0x259cbf5868b3b5da, from: 0xc88, to: 0xc8c, words: &[0x0e4444f2], every_host: true },
+    Code { len: 7552, fnv: 0x259cbf5868b3b5da, from: 0xc90, to: 0xc94, words: &[0x40000000], every_host: true },
+    Code { len: 7552, fnv: 0x259cbf5868b3b5da, from: 0xc9c, to: 0xca0, words: &[0x3f800000], every_host: true },
+    Code { len: 7552, fnv: 0x259cbf5868b3b5da, from: 0xca4, to: 0xca8, words: &[0x8caa4723], every_host: true },
+    Code { len: 7552, fnv: 0x259cbf5868b3b5da, from: 0xcbc, to: 0xcc0, words: &[0x3f800000], every_host: true },
+    Code { len: 7552, fnv: 0x259cbf5868b3b5da, from: 0xcc8, to: 0xccc, words: &[0x0e4646f2], every_host: true },
+    Code { len: 15616, fnv: 0x6a1b6cf61f3101fe, from: 0x2c08, to: 0x2c0c, words: &[0x40000000], every_host: true },
+    Code { len: 15616, fnv: 0x6a1b6cf61f3101fe, from: 0x2c14, to: 0x2c18, words: &[0x40000000], every_host: true },
+    Code { len: 15616, fnv: 0x6a1b6cf61f3101fe, from: 0x2c1c, to: 0x2c20, words: &[0x8cb63f1f], every_host: true },
+    Code { len: 15616, fnv: 0x6a1b6cf61f3101fe, from: 0x2c24, to: 0x2c28, words: &[0x8cc64120], every_host: true },
+    Code { len: 15616, fnv: 0x6a1b6cf61f3101fe, from: 0x2c30, to: 0x2c34, words: &[0x3f800000], every_host: true },
+    Code { len: 15616, fnv: 0x6a1b6cf61f3101fe, from: 0x2c44, to: 0x2c48, words: &[0x3f800000], every_host: true },
+    Code { len: 15616, fnv: 0x6a1b6cf61f3101fe, from: 0x2c50, to: 0x2c54, words: &[0x0e4040f2], every_host: true },
+    Code { len: 15616, fnv: 0x6a1b6cf61f3101fe, from: 0x2c54, to: 0x2c58, words: &[0x0e3e3ef2], every_host: true },
+];
+
+fn taau_subpixel_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| native_taau_launch()
+        && std::env::var("VODKA_TAAU_SUBPIXEL").as_deref() == Ok("detail"))
+}
+
+fn taau_subpixel_rules(len: usize, fnv: u64, enabled: bool) -> impl Iterator<Item = &'static Code> {
+    TAAU_SUBPIXEL_DETAIL.iter().filter(move |r| enabled && r.len == len && r.fnv == fnv)
+}
+
 const S_NOP: u32 = 0xBF80_0000;
 
 /// The rules for a program's GFX10 code as stored, on this host, in the table's
@@ -287,6 +321,7 @@ fn code_rules_for(len: usize, fnv: u64) -> impl Iterator<Item = &'static Code> {
         .chain(taau_history_rules(len, fnv, taau_history_enabled()))
         .chain(taau_spatial_rules(len, fnv, taau_spatial_enabled()))
         .chain(taau_history_detail_rules(len, fnv, taau_history_detail_enabled()))
+        .chain(taau_subpixel_rules(len, fnv, taau_subpixel_enabled()))
 }
 
 fn code_rules_with(
