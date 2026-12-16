@@ -6164,12 +6164,14 @@ impl State {
                 continue;
             }
             let texture = |r: This| {
-                crate::resource::host_made(r).and_then(|resource| {
-                    // SAFETY: a live resource, as in the diagnostics describe().
-                    let d = unsafe { resource.GetDesc() };
-                    (d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D).then(||
-                        format!("{}x{} f{} resource={r:?}", d.Width, d.Height, d.Format.0))
-                })
+                // Pin only registered title textures, then inspect an already
+                // existing host copy without counting a use or creating one.
+                let held = crate::resource::held_texture(r as usize)?;
+                let resource = crate::resource::host_copy_made(held.get())?;
+                // SAFETY: the shared host texture is alive during GetDesc.
+                let d = unsafe { resource.texture.GetDesc() };
+                (d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D).then(||
+                    format!("{}x{} f{} resource={r:?}", d.Width, d.Height, d.Format.0))
             };
             let roots = self.roots_ref(compute);
             let mut bindings = Vec::new();
