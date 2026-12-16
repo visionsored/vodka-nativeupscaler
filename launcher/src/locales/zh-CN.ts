@@ -1,5 +1,10 @@
 // Simplified Chinese launcher translations — originally contributed by @megumiss (PR #137).
 export default {
+  "Native TAAU temporal reconstruction": "原生 TAAU 时间重建",
+  "Auto: V0.12 adaptive history. V0.11: previous history. Default: stock history weighting. Restart the game to apply changes.": "自动：V0.12 自适应历史。V0.11：上一版历史。默认：原始历史权重。更改需要重启游戏。",
+  "Select Game Default (TAAU) to adjust native temporal reconstruction.": "选择 Game Default (TAAU) 以调整原生时间重建。",
+  "V0.12": "V0.12",
+  "V0.11": "V0.11",
   "Game Default (TAAU) only. Auto preserves the title setting. Higher ratios can increase VRAM and GPU load.": "仅适用于 Game Default (TAAU)。自动保留游戏设置。较高比例可能增加显存占用和 GPU 负载。",
   "Select Game Default (TAAU) to adjust the native render ratio.": "选择 Game Default (TAAU) 以调整原生渲染比例。",
   "TAAU render scale": "TAAU 渲染比例",

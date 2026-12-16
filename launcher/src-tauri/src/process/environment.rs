@@ -151,16 +151,16 @@ const NATIVE_TAAU_KEYS: [&str; 4] = [
     "VODKA_TAAU_SUBPIXEL", "VODKA_TAAU_NATIVE_SHARPEN",
 ];
 
-fn native_taau_profiles(selection: &str, native: bool, inherited: impl Fn(&str) -> Option<String>) -> Option<[String; 4]> {
+fn native_taau_profiles(selection: &str, temporal: &str, native: bool, inherited: impl Fn(&str) -> Option<String>) -> Option<[String; 4]> {
     if !native { return None; }
     if selection == "default" { return Some(std::array::from_fn(|_| "off".into())); }
     let allowed: [&[&str]; 4] = [
-        &["detail", "off"], &["detail", "responsive", "off"],
+        &["detail", "off"], &["adaptive", "detail", "responsive", "off"],
         &["detail", "off"],
         &["soft", "crisp", "detail", "off", "clarity-0", "clarity-25",
           "clarity-50", "clarity-75", "clarity-100"],
     ];
-    let defaults = ["detail", "detail", "detail", "clarity-75"];
+    let defaults = ["detail", "adaptive", "detail", "clarity-75"];
     let mut profiles = std::array::from_fn(|i| {
         inherited(NATIVE_TAAU_KEYS[i]).filter(|v| allowed[i].contains(&v.as_str()))
             .unwrap_or_else(|| defaults[i].into())
@@ -173,11 +173,17 @@ fn native_taau_profiles(selection: &str, native: bool, inherited: impl Fn(&str) 
             return Some(std::array::from_fn(|_| "off".into()));
         }
     }
+    // The independent temporal control never overrides the full stock
+    // compatibility profile above. An explicit choice wins over a script;
+    // Auto allows the script to select older history modes for A/B.
+    if temporal != "auto" {
+        profiles[1] = if allowed[1].contains(&temporal) { temporal.into() } else { "off".into() };
+    }
     Some(profiles)
 }
 
-fn configure_native_taau(child: &mut Command, selection: &str, native: bool) {
-    match native_taau_profiles(selection, native, |key| std::env::var(key).ok()) {
+fn configure_native_taau(child: &mut Command, selection: &str, temporal: &str, native: bool) {
+    match native_taau_profiles(selection, temporal, native, |key| std::env::var(key).ok()) {
         Some(profiles) => {
             if profiles.iter().any(|p| p != "off") {
                 child.env("LARP_UPSCALER", "off");
@@ -200,19 +206,25 @@ mod native_taau_profile_tests {
     use super::*;
     #[test]
     fn native_profiles_follow_the_launcher_choice_and_preserve_explicit_ab_controls() {
-        let expected = ["detail", "detail", "detail", "clarity-75"].map(str::to_owned);
-        assert_eq!(native_taau_profiles("auto", true, |_| None), Some(expected));
-        assert_eq!(native_taau_profiles("auto", false, |_| None), None);
+        let expected = ["detail", "adaptive", "detail", "clarity-75"].map(str::to_owned);
+        assert_eq!(native_taau_profiles("auto", "auto", true, |_| None), Some(expected));
+        assert_eq!(native_taau_profiles("auto", "adaptive", false, |_| None), None);
         let off = ["off"; 4].map(str::to_owned);
-        assert_eq!(native_taau_profiles("default", true, |_| Some("detail".into())), Some(off.clone()));
-        assert_eq!(native_taau_profiles("invalid", true, |_| None), Some(off));
+        assert_eq!(native_taau_profiles("default", "adaptive", true, |_| Some("detail".into())), Some(off.clone()));
+        assert_eq!(native_taau_profiles("invalid", "auto", true, |_| None), Some(off));
         let inherited = |key: &str| (key == NATIVE_TAAU_KEYS[1] || key == NATIVE_TAAU_KEYS[3]).then(|| "off".into());
-        let auto = native_taau_profiles("auto", true, inherited).unwrap();
+        let auto = native_taau_profiles("auto", "auto", true, inherited).unwrap();
         assert_eq!(auto[1], "off");
         assert_eq!(auto[3], "off");
-        let explicit = native_taau_profiles("clarity-100", true, inherited).unwrap();
-        assert_eq!(explicit[1], "off");
+        let explicit = native_taau_profiles("clarity-100", "detail", true, inherited).unwrap();
+        assert_eq!(explicit[1], "detail");
         assert_eq!(explicit[3], "clarity-100");
+        for mode in ["adaptive", "detail", "responsive", "off"] {
+            let p = native_taau_profiles("clarity-50", mode, true, |_| None).unwrap();
+            assert_eq!(p, ["detail", mode, "detail", "clarity-50"].map(str::to_owned));
+        }
+        let invalid = native_taau_profiles("auto", "invalid", true, |_| None).unwrap();
+        assert_eq!(invalid[1], "off");
     }
 }
 
@@ -276,7 +288,7 @@ pub(super) fn build(
     };
     // Apply the same launch-time shader rules for Play and shader preparation.
     // Rules are pinned only for explicitly selected native TAAU.
-    configure_native_taau(&mut child, &launch.native_taau_sharpness,
+    configure_native_taau(&mut child, &launch.native_taau_sharpness, &launch.native_taau_temporal,
         saved_settings.get("upscaler").map(String::as_str) == Some("off"));
     if kind == Kind::Shaders {
         // Match the screen effects selected during play without requiring a writable profile.

@@ -259,12 +259,7 @@ const TAAU_HISTORY_RESPONSIVE: &[Code] = &[
     },
 ];
 
-fn taau_history_enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| native_taau_launch()
-        && std::env::var("VODKA_TAAU_HISTORY").as_deref() == Ok("responsive"))
-}
-
+#[cfg(test)]
 fn taau_history_rules(len: usize, fnv: u64, enabled: bool) -> impl Iterator<Item = &'static Code> {
     TAAU_HISTORY_RESPONSIVE.iter().filter(move |r| enabled && r.len == len && r.fnv == fnv)
 }
@@ -302,14 +297,61 @@ const TAAU_HISTORY_DETAIL: &[Code] = &[
     Code { len: 7552, fnv: 0x259cbf5868b3b5da, from: 0x16bc, to: 0x16c0, words: &[0x3f59999a], every_host: true },
 ];
 
-fn taau_history_detail_enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| native_taau_launch()
-        && std::env::var("VODKA_TAAU_HISTORY").as_deref() == Ok("detail"))
+// V0.12: confidence-gated temporal resolve. Verified against both original
+// GFX10 instruction streams. Let q be the existing product of two saturated
+// agreement gates, t the existing branch factor, b0 the title's q-dependent
+// blend, and B the existing final bound. Instead of pulling b0 toward a
+// fixed fraction of B using t alone, pull toward B using saturate(t*q).
+// The original med3(0,B,...) and subsequent RGB blend remain untouched.
+// Thus low agreement cannot promote the bound through this path; the
+// title's own b0 still determines the baseline, and high agreement can
+// preserve more history. This does not invent a new motion/depth signal.
+//
+// Use the space of the original literal FMA to delay the b0 FMA and encode
+// a subtraction from B. All ranges have identical byte lengths; there are
+// no direct branch targets into them. Only the dead-after-use factor
+// (v8 / v34) is overwritten, within the original EXEC-controlled branch.
+// No new VGPRs, descriptors, texture reads, surfaces, or dispatches.
+const TAAU_HISTORY_ADAPTIVE: &[Code] = &[
+    // 15616-byte resolve: q=v10, t=v8, B=v9, b0=v10.
+    // Replace b0 FMA with saturated t*q; q survives until the moved FMA.
+    Code { len: 15616, fnv: 0x6a1b6cf61f3101fe, from: 0x361c, to: 0x3624,
+        words: &[0xd5078008, 0x00021508], every_host: true },
+    // Moved original b0 FMA, then v_sub_f32 v19, v9, v10.
+    Code { len: 15616, fnv: 0x6a1b6cf61f3101fe, from: 0x3634, to: 0x3640,
+        words: &[0xd54b000a, 0x0072310a, 0x08261509], every_host: true },
+    // 7552-byte resolve: q=v7, t=v34, B=v38, b0=v7.
+    Code { len: 7552, fnv: 0x259cbf5868b3b5da, from: 0x169c, to: 0x16a4,
+        words: &[0xd5078022, 0x00020f22], every_host: true },
+    // Moved b0 FMA must precede the original overwrite of v13.
+    // Preserve the original v13 subtraction and v23 FMAC in order.
+    // Finally v_sub_f32 v12, v38, v7 (the original FMAC consumes it).
+    Code { len: 7552, fnv: 0x259cbf5868b3b5da, from: 0x16ac, to: 0x16c0,
+        words: &[0xd54b0007, 0x00421b07, 0x081a2919, 0x562e2326, 0x08180f26], every_host: true },
+];
+
+fn select_taau_history(value: Option<&str>) -> &'static [Code] {
+    match value {
+        Some("responsive") => TAAU_HISTORY_RESPONSIVE,
+        Some("detail") => TAAU_HISTORY_DETAIL,
+        Some("adaptive") => TAAU_HISTORY_ADAPTIVE,
+        _ => &[],
+    }
 }
 
-fn taau_history_detail_rules(len: usize, fnv: u64, enabled: bool) -> impl Iterator<Item = &'static Code> {
-    TAAU_HISTORY_DETAIL.iter().filter(move |r| enabled && r.len == len && r.fnv == fnv)
+fn taau_history_profile() -> &'static [Code] {
+    static RULES: std::sync::OnceLock<&'static [Code]> = std::sync::OnceLock::new();
+    RULES.get_or_init(|| {
+        if !native_taau_launch() {
+            return &[];
+        }
+        let profile = std::env::var("VODKA_TAAU_HISTORY").ok();
+        select_taau_history(profile.as_deref())
+    })
+}
+
+fn taau_selected_history_rules(len: usize, fnv: u64, rules: &'static [Code]) -> impl Iterator<Item = &'static Code> {
+    rules.iter().filter(move |r| r.len == len && r.fnv == fnv)
 }
 
 // V0.9: reprojected subpixel reconstruction in both CS_TAA2_Resolve
@@ -362,9 +404,8 @@ fn code_rules_for(len: usize, fnv: u64) -> impl Iterator<Item = &'static Code> {
 
 fn native_taau_rules(len: usize, fnv: u64) -> impl Iterator<Item = &'static Code> {
     taau_sharp_rules(len, fnv, taau_sharp_profile())
-        .chain(taau_history_rules(len, fnv, taau_history_enabled()))
+        .chain(taau_selected_history_rules(len, fnv, taau_history_profile()))
         .chain(taau_spatial_rules(len, fnv, taau_spatial_enabled()))
-        .chain(taau_history_detail_rules(len, fnv, taau_history_detail_enabled()))
         .chain(taau_subpixel_rules(len, fnv, taau_subpixel_enabled()))
 }
 
@@ -1604,6 +1645,69 @@ mod native_taau_detail_tests {
         for r in TAAU_SUBPIXEL_DETAIL {
             assert!(TAAU_HISTORY_DETAIL.iter().all(|h| r.fnv != h.fnv || r.to <= h.from || h.to <= r.from));
             assert!(TAAU_HISTORY_RESPONSIVE.iter().all(|h| r.fnv != h.fnv || r.to <= h.from || h.to <= r.from));
+        }
+    }
+
+    #[test]
+    fn native_taau_adaptive_history_scoping_encoding_and_cache_identity() {
+        let adaptive = select_taau_history(Some("adaptive"));
+        for (len, key) in [(15616, 0x6a1b6cf61f3101fe), (7552, 0x259cbf5868b3b5da)] {
+            let selected: Vec<_> = taau_selected_history_rules(len, key, adaptive).collect();
+            assert_eq!(selected.len(), 2);
+            assert_eq!(taau_selected_history_rules(len + 4, key, adaptive).count(), 0);
+            assert_eq!(taau_selected_history_rules(len, key ^ 1, adaptive).count(), 0);
+            assert!(selected[0].to <= selected[1].from);
+            for r in &selected {
+                assert_eq!(r.to - r.from, 4 * r.words.len());
+                assert!(r.to <= len);
+                assert!(TAAU_SUBPIXEL_DETAIL.iter().all(|other| other.fnv != key || r.to <= other.from || other.to <= r.from));
+                let code: Vec<u8> = r.words.iter().copied().chain([0xbf810000u32])
+                    .flat_map(u32::to_le_bytes).collect();
+                let decoded = crate::gfx10::decode(&code).expect("adaptive resolve instructions decode");
+                assert_eq!(decoded.last().unwrap().offset, 4 * r.words.len());
+                assert_eq!(decoded.last().unwrap().name(), Some("s_endpgm"));
+                assert_eq!(decoded.iter().map(|i| i.words.len()).sum::<usize>(), r.words.len() + 1);
+            }
+            // The mutually exclusive history profiles change only this shader's cache key.
+            let mut digests = std::collections::HashSet::new();
+            for profile in ["responsive", "detail", "adaptive"] {
+                let mut feed = Feed(blake3::Hasher::new());
+                assert!(feed_replacements(&mut feed, taau_selected_history_rules(len, key, select_taau_history(Some(profile)))));
+                assert!(digests.insert(*feed.0.finalize().as_bytes()));
+            }
+        }
+        assert!(select_taau_history(None).is_empty());
+        assert!(select_taau_history(Some("off")).is_empty());
+        assert!(select_taau_history(Some("unknown")).is_empty());
+    }
+
+    #[test]
+    fn native_taau_adaptive_history_preserves_bounds_and_rejection() {
+        // Mirrors the final existing med3, including negative B, rather than
+        // presuming a positive bound or specific values of the title constants.
+        fn med(a: f64, b: f64, c: f64) -> f64 {
+            c.clamp(a.min(b), a.max(b))
+        }
+        fn adaptive(b0: f64, bound: f64, t: f64, q: f64) -> f64 {
+            med(0.0, bound, (bound - b0).mul_add((t*q).clamp(0.0, 1.0), b0))
+        }
+        for bound in [-1.0f64, -0.5, 0.0, 0.25, 0.5, 1.0] {
+            for b0 in [-1.5f64, -0.25, 0.0, 0.1, 0.5, 0.95, 1.5] {
+                for t in [-0.5f64, 0.0, 0.25, 0.5, 1.0, 1.5] {
+                    assert_eq!(adaptive(b0, bound, t, 0.0), med(0.0, bound, b0));
+                    let mut previous = adaptive(b0, bound, t, 0.0);
+                    for i in 1..=100 {
+                        let q = f64::from(i)/100.0;
+                        let w = adaptive(b0, bound, t, q);
+                        assert!(w.is_finite() && w >= bound.min(0.0) && w <= bound.max(0.0));
+                        // Increasing agreement only moves the result toward
+                        // the original bound, never away or beyond it.
+                        assert!((bound-w).abs() <= (bound-previous).abs() + 1e-12);
+                        previous = w;
+                    }
+                }
+                assert_eq!(adaptive(b0, bound, 1.0, 1.0), bound);
+            }
         }
     }
 

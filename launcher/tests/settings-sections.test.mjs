@@ -51,6 +51,15 @@ test('each editable launcher, title, path and binding setting has exactly one se
   ].sort())
 })
 
+test('native TAAU temporal reconstruction is independent of sharpening', () => {
+  const field = launchFields.find(f => f.key === 'nativeTaauTemporal')
+  assert.equal(field.control, 'select')
+  assert.deepEqual(field.choices.map(([id]) => id), ['auto', 'adaptive', 'detail', 'off'])
+  const keys = settingsSections(definitions).find(s => s.id === 'upscaling').keys
+  assert.ok(keys.includes(field.key))
+  assert.ok(keys.includes('nativeTaauSharpness'))
+})
+
 test('native TAAU sharpness is independently selectable in the upscaling section', () => {
   const field = launchFields.find(f => f.key === 'nativeTaauSharpness')
   assert.equal(field.control, 'select')

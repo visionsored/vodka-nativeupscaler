@@ -1,6 +1,11 @@
 // Traduction française du lanceur VODKA.
 // La clé est le texte anglais source ; utilisez les mêmes arguments numérotés ({0}, {1}…) dans la traduction.
 export default {
+  "Native TAAU temporal reconstruction": "Reconstruction temporelle TAAU native",
+  "Auto: V0.12 adaptive history. V0.11: previous history. Default: stock history weighting. Restart the game to apply changes.": "Auto : historique adaptatif V0.12. V0.11 : historique précédent. Par défaut : pondération d'origine. Redémarre le jeu pour appliquer les changements.",
+  "Select Game Default (TAAU) to adjust native temporal reconstruction.": "Sélectionne Game Default (TAAU) pour régler la reconstruction temporelle native.",
+  "V0.12": "V0.12",
+  "V0.11": "V0.11",
   "Game Default (TAAU) only. Auto preserves the title setting. Higher ratios can increase VRAM and GPU load.": "Uniquement pour Game Default (TAAU). Auto conserve le réglage du jeu. Des ratios plus élevés peuvent augmenter la consommation de VRAM et la charge GPU.",
   "Select Game Default (TAAU) to adjust the native render ratio.": "Sélectionne Game Default (TAAU) pour régler le ratio de rendu natif.",
   "TAAU render scale": "Échelle de rendu TAAU",

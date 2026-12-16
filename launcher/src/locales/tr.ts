@@ -1,4 +1,9 @@
 export default {
+  "Native TAAU temporal reconstruction": "Yerel TAAU zamansal yeniden yapılandırma",
+  "Auto: V0.12 adaptive history. V0.11: previous history. Default: stock history weighting. Restart the game to apply changes.": "Otomatik: V0.12 uyarlanabilir geçmiş. V0.11: önceki geçmiş. Varsayılan: özgün geçmiş ağırlığı. Değişiklikleri uygulamak için oyunu yeniden başlatın.",
+  "Select Game Default (TAAU) to adjust native temporal reconstruction.": "Yerel zamansal yeniden yapılandırmayı ayarlamak için Game Default (TAAU) seçin.",
+  "V0.12": "V0.12",
+  "V0.11": "V0.11",
   "Game Default (TAAU) only. Auto preserves the title setting. Higher ratios can increase VRAM and GPU load.": "Yalnızca Game Default (TAAU) için. Otomatik, oyun ayarını korur. Daha yüksek oranlar VRAM kullanımını ve GPU yükünü artırabilir.",
   "Select Game Default (TAAU) to adjust the native render ratio.": "Yerel işleme oranını ayarlamak için Game Default (TAAU) seçin.",
   "TAAU render scale": "TAAU işleme ölçeği",

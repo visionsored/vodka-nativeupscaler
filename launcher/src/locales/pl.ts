@@ -1,4 +1,9 @@
 export default {
+  "Native TAAU temporal reconstruction": "Natywna rekonstrukcja czasowa TAAU",
+  "Auto: V0.12 adaptive history. V0.11: previous history. Default: stock history weighting. Restart the game to apply changes.": "Auto: adaptacyjna historia V0.12. V0.11: poprzednia historia. Domyślne: oryginalne ważenie historii. Uruchom grę ponownie, aby zastosować zmiany.",
+  "Select Game Default (TAAU) to adjust native temporal reconstruction.": "Wybierz Game Default (TAAU), aby dostosować natywną rekonstrukcję czasową.",
+  "V0.12": "V0.12",
+  "V0.11": "V0.11",
   "Game Default (TAAU) only. Auto preserves the title setting. Higher ratios can increase VRAM and GPU load.": "Tylko Game Default (TAAU). Auto zachowuje ustawienie gry. Wyższe proporcje mogą zwiększać zużycie VRAM i obciążenie GPU.",
   "Select Game Default (TAAU) to adjust the native render ratio.": "Wybierz Game Default (TAAU), aby dostosować natywną proporcję renderowania.",
   "TAAU render scale": "Skala renderowania TAAU",

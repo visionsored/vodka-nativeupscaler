@@ -337,3 +337,72 @@ Windows/D3D12 image quality or performance measurement has been obtained for
 this profile at commit time. Compare matched day/night scenes and motion on the
 same resolution/console preset; do not infer quality equivalence from unmatched
 PS5 Pro footage.
+
+
+## V0.12 — confidence-gated temporal reconstruction
+
+Unlike V0.11's sharpen filter, this changes the native **CS_TAA2_Resolve**
+blend, before sharpening. The two original GFX10 instruction streams from the
+user's local shader capture were decompressed and their code length and FNV-1a
+verified (15616/6a1b6cf61f3101fe and 7552/259cbf5868b3b5da).
+The original and replacement instructions were independently disassembled
+with LLVM 19's gfx1030 disassembler. The rewritten ranges contain no direct
+branch target. The original executable and shader capture are not distributed.
+
+Both resolve variants already compute two saturated agreement gates and
+multiply them to obtain a per-pixel factor q in [0,1]. They also compute a
+branch factor t, a title-controlled blend b0 derived from q, and a final bound B.
+V0.11 used the prior detail profile (target 0.85*B). V0.12 uses:
+
+    q = saturate(gateA) * saturate(gateB)
+    confidence = saturate(t*q)
+    b = med3(0, B, b0 + confidence*(B-b0))
+
+Here med3 is the title's existing median/clamp (valid even if B is negative).
+At zero agreement the optional promotion toward the bound is removed; the
+title's baseline blend is retained. At high agreement the original bound
+can be reached. This is intended to let stable detail accumulate while
+avoiding unconditional promotion of history in uncertain regions. The
+specific physical meaning of every original gate input is not independently
+validated; do not describe them as newly implemented depth/motion masks.
+The original branch, neighborhood clipping, reprojected sampling, existing
+history, output blend, resource bindings and stores are preserved. No
+new history buffers, texture reads or GPU passes. The literal-FMA space is
+reused to encode an agreement multiply and bound subtraction without
+enlarging the programs. The prior V0.9 subpixel kernel is unchanged.
+
+**Launcher:** Game Default (TAAU) > Native TAAU temporal reconstruction:
+Auto/V0.12 = adaptive; V0.11 = previous detail blend; Default = original
+history weighting. Sharpening remains an independent control; setting Native
+TAAU sharpness to Default retains V0.11's full-stock compatibility behavior
+and disables all four experimental stages. Restart the game to change
+either launch-time control. For script A/B use Auto in both controls:
+
+```powershell
+.\Launch-Native-TAAU-V012.ps1 -History adaptive -Sharpen clarity-75
+.\Launch-Native-TAAU-V012.ps1 -History detail -Sharpen clarity-75
+.\Launch-Native-TAAU-V012.ps1 -History off -Sharpen clarity-75
+```
+
+For direct core launches explicitly pin LARP_UPSCALER=off and
+VODKA_TAAU_HISTORY=adaptive, together with the existing reconstruction,
+subpixel and sharpen profiles. The profiles are mutually exclusive and the
+per-program cache digest includes their selected code words. Existing unrelated
+cached shaders are retained; only affected shader variants may need recompilation.
+
+### Validation limits
+
+Tests check exact hash/length scoping, replacement range size, instruction
+decoding, disjoint subpixel patches, distinct cache digests and mathematical
+weight bounds. A mathematical invariant is not an image-quality measurement.
+More history can still cause persistence or blur; less history can reveal
+shimmer, particularly around foliage, fences and high-contrast night lights.
+Check actual target-shader rule-count logs on Series S: the original capture
+was from Series X 1.0.2.1, so a different shader hash remains stock. Compare
+V0.11/V0.12 using identical 2560x1440 native 1/1 rendering, 75% sharpness,
+same route, time of day and motion; include disocclusions, camera pans,
+hair, foliage, thin wires, water and moving headlights. Use a separate
+DLAA reference run if VRAM permits. No Windows gameplay/image-quality or
+performance validation has been obtained for V0.12 at implementation time.
+It is an experimental native temporal resolve improvement, not a neural
+DLAA model or a verified match for DLAA.

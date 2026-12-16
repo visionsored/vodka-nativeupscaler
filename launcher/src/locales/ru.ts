@@ -1,5 +1,10 @@
 // English keys are also the fallback strings used by the launcher.
 export default {
+  "Native TAAU temporal reconstruction": "Временная реконструкция нативного TAAU",
+  "Auto: V0.12 adaptive history. V0.11: previous history. Default: stock history weighting. Restart the game to apply changes.": "Авто: адаптивная история V0.12. V0.11: предыдущая история. По умолчанию: исходные веса истории. Для применения изменений перезапустите игру.",
+  "Select Game Default (TAAU) to adjust native temporal reconstruction.": "Выберите Game Default (TAAU), чтобы настроить нативную временную реконструкцию.",
+  "V0.12": "V0.12",
+  "V0.11": "V0.11",
   "Game Default (TAAU) only. Auto preserves the title setting. Higher ratios can increase VRAM and GPU load.": "Только для Game Default (TAAU). Авто сохраняет настройку игры. Более высокие значения могут увеличить расход VRAM и нагрузку на GPU.",
   "Select Game Default (TAAU) to adjust the native render ratio.": "Выберите Game Default (TAAU), чтобы настроить нативный масштаб рендеринга.",
   "TAAU render scale": "Масштаб рендеринга TAAU",

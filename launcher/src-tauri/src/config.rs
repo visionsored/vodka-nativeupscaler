@@ -91,6 +91,7 @@ pub struct LaunchOptions {
     pub rt: String,
     pub mip_bias: Option<f32>,
     pub native_taau_sharpness: String,
+    pub native_taau_temporal: String,
     /// Zero lets the runtime choose based on the available CPU threads.
     pub subrender_workers: u8,
     pub lazy_pipelines: bool,
@@ -135,6 +136,7 @@ impl Default for LaunchOptions {
             rt: "hardware".into(),
             mip_bias: None,
             native_taau_sharpness: "auto".into(),
+            native_taau_temporal: "auto".into(),
             subrender_workers: 0,
             lazy_pipelines: false,
             prepare_mode: "full".into(),
@@ -341,6 +343,10 @@ impl Config {
         ensure!(
             SUPPORTED_GAME_LANGUAGES.contains(&options.game_language.as_str()),
             "Choose a supported game language"
+        );
+        ensure!(
+            matches!(options.native_taau_temporal.as_str(), "auto" | "adaptive" | "detail" | "responsive" | "off"),
+            "Choose a supported native TAAU temporal reconstruction profile"
         );
         ensure!(
             matches!(options.native_taau_sharpness.as_str(),

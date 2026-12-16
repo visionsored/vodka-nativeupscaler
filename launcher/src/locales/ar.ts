@@ -1,4 +1,9 @@
 export default {
+  "Native TAAU temporal reconstruction": "إعادة البناء الزمني لـ TAAU الأصلي",
+  "Auto: V0.12 adaptive history. V0.11: previous history. Default: stock history weighting. Restart the game to apply changes.": "تلقائي: سجل تكيفي V0.12. V0.11: السجل السابق. الافتراضي: ترجيح السجل الأصلي. أعد تشغيل اللعبة لتطبيق التغييرات.",
+  "Select Game Default (TAAU) to adjust native temporal reconstruction.": "اختر Game Default (TAAU) لضبط إعادة البناء الزمني الأصلية.",
+  "V0.12": "V0.12",
+  "V0.11": "V0.11",
   "Game Default (TAAU) only. Auto preserves the title setting. Higher ratios can increase VRAM and GPU load.": "لـ Game Default (TAAU) فقط. يحافظ Auto على إعداد اللعبة. قد تزيد النسب الأعلى من استهلاك ذاكرة الفيديو وحمل المعالج الرسومي.",
   "Select Game Default (TAAU) to adjust the native render ratio.": "اختر Game Default (TAAU) لضبط نسبة التصيير الأصلية.",
   "TAAU render scale": "مقياس تصيير TAAU",

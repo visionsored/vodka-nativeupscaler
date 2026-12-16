@@ -1,6 +1,11 @@
 // Full Korean (ko) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "Native TAAU temporal reconstruction": "네이티브 TAAU 시간적 재구성",
+  "Auto: V0.12 adaptive history. V0.11: previous history. Default: stock history weighting. Restart the game to apply changes.": "자동: V0.12 적응형 기록. V0.11: 이전 기록. 기본값: 원래 기록 가중치. 변경 사항을 적용하려면 게임을 다시 시작하세요.",
+  "Select Game Default (TAAU) to adjust native temporal reconstruction.": "네이티브 시간적 재구성을 조정하려면 Game Default (TAAU)를 선택하세요.",
+  "V0.12": "V0.12",
+  "V0.11": "V0.11",
   "Game Default (TAAU) only. Auto preserves the title setting. Higher ratios can increase VRAM and GPU load.": "Game Default (TAAU) 전용입니다. 자동은 게임 설정을 유지합니다. 비율이 높을수록 VRAM 사용량과 GPU 부하가 증가할 수 있습니다.",
   "Select Game Default (TAAU) to adjust the native render ratio.": "네이티브 렌더링 비율을 조정하려면 Game Default (TAAU)를 선택하세요.",
   "TAAU render scale": "TAAU 렌더 스케일",

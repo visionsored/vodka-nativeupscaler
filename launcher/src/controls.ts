@@ -278,6 +278,18 @@ export const launchFields: LaunchFieldMeta[] = [
     ],
   },
   {
+    key: 'nativeTaauTemporal',
+    label: 'Native TAAU temporal reconstruction',
+    description: 'Auto: V0.12 adaptive history. V0.11: previous history. Default: stock history weighting. Restart the game to apply changes.',
+    control: 'select',
+    choices: [
+      ['auto', 'Auto'],
+      ['adaptive', 'V0.12'],
+      ['detail', 'V0.11'],
+      ['off', 'Default'],
+    ],
+  },
+  {
     key: 'nativeTaauSharpness',
     label: 'Native TAAU sharpness',
     description: 'Auto: enhanced 75%. Default: stock TAAU. Off: no sharpening. Restart the game to apply changes.',
@@ -529,6 +541,7 @@ export const upscalingTabFields: string[] = [
   'upscaler',
   'upscaler_mode',
   'scaling_mode',
+  'nativeTaauTemporal',
   'nativeTaauSharpness',
   'ray_reconstruction',
   'neural_rendering',
