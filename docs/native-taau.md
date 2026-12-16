@@ -92,3 +92,39 @@ has taken place.
 
 V0.2 also avoids the normal present's listed-frame synchronization when
 metadata-only capture is selected.
+
+## V0.3 — opt-in, display-domain sharpening prototype
+
+This is a low-memory **presentation** sharpener, not a modification to
+the TAAU resolve or its history. It uses a separate RCAS-style pixel entry
+point on the existing plane draw pipeline and writes directly into the
+existing swap-chain back buffer instead of copying the scene into it.
+The normalized SDR/PQ neighborhood bounds prevent overshoot beyond the
+source samples. Alpha is preserved. No additional full-frame texture or
+history buffer is allocated by this path. GPU time may nevertheless rise
+(five texture loads, arithmetic and a draw instead of a copy); the
+source is returned to its original layout before the ordinary present
+path continues. Unsupported source formats, PSO failure, FG/warp paths
+and disabled settings retain the existing copy path.
+
+Off by default. Launch-time opt-in:
+
+```powershell
+$env:VODKA_TAAU_SHARPEN = '0.25'
+```
+
+With a separate UI plane, sharpening happens before that UI is composited.
+Series X normally has one plane and has already composited its HUD;
+the sharpener deliberately does nothing there unless you explicitly accept
+sharpening the combined picture:
+
+```powershell
+$env:VODKA_TAAU_SHARPEN_COMPOSITE = '1'
+```
+
+That second switch is a temporary display-only option, not a claim that
+the pre-HUD target has been identified. For clean HUDless sharpening on
+the one-plane path and for V0.4–V0.6, identify the actual native passes
+and their inputs from a V0.1 capture. The presentation shader is not
+expected to alter motion rejection or eliminate temporal ghosting.
+This prototype has not been compiled or run on D3D12 here.

@@ -66,6 +66,38 @@ float4 texel(Corner c) : SV_Target {
     }
     return col;
 }
+
+// Display-domain RCAS (bounded to the existing neighborhood). The source is
+// the already tone-mapped SDR or PQ image, NOT a linear HDR scene. Never
+// change alpha, temporal history or exposure; never exceed local RGB bounds.
+float max3(float3 x) { return max(x.r, max(x.g, x.b)); }
+float luma(float3 x) { return dot(x, float3(0.25, 0.5, 0.25)); }
+float4 texel_sharp(Corner c) : SV_Target {
+    uint w, h;
+    plane.GetDimensions(w, h);
+    int2 hi = int2(w, h) - 1;
+    int2 p = clamp(int2(c.at.xy), int2(0, 0), hi);
+    float4 center = plane.Load(int3(p, 0));
+    float3 b = plane.Load(int3(clamp(p + int2(0, -1), int2(0, 0), hi), 0)).rgb;
+    float3 d = plane.Load(int3(clamp(p + int2(-1, 0), int2(0, 0), hi), 0)).rgb;
+    float3 e = center.rgb;
+    float3 f = plane.Load(int3(clamp(p + int2(1, 0), int2(0, 0), hi), 0)).rgb;
+    float3 h0 = plane.Load(int3(clamp(p + int2(0, 1), int2(0, 0), hi), 0)).rgb;
+    float3 mn4 = min(min(b, d), min(f, h0));
+    float3 mx4 = max(max(b, d), max(f, h0));
+    float3 lo = min(mn4, e);
+    float3 hi_rgb = max(mx4, e);
+    float bl = luma(b), dl = luma(d), el = luma(e), fl = luma(f), hl = luma(h0);
+    float max_l = max(max(max(bl, dl), max(fl, hl)), el);
+    float min_l = min(min(min(bl, dl), min(fl, hl)), el);
+    float noise = saturate(abs(0.25 * (bl + dl + fl + hl) - el) / max(max_l - min_l, 1e-5));
+    float3 hit_min = lo / max(4.0 * mx4, 1e-5);
+    float3 hit_max = (1.0 - hi_rgb) / min(4.0 * mn4 - 4.0, -1e-5);
+    float lobe = clamp(max3(max(-hit_min, hit_max)), -0.1875, 0.0)
+        * saturate(asfloat(flags)) * (1.0 - 0.5 * noise);
+    float3 sharpened = (lobe * (b + d + f + h0) + e) / (1.0 + 4.0 * lobe);
+    return float4(clamp(sharpened, lo, hi_rgb), center.a);
+}
 "#;
 
 /// Views of planes, in a heap of ours used as a ring: a view lasts until
@@ -82,7 +114,7 @@ struct Pass {
     step: u32,
     next: AtomicU32,
     root: ID3D12RootSignature,
-    made: Mutex<Vec<(i32, bool, Option<ID3D12PipelineState>)>>,
+    made: Mutex<Vec<(i32, bool, bool, Option<ID3D12PipelineState>)>>,
 }
 
 // SAFETY: D3D12 objects are free-threaded.
@@ -180,26 +212,26 @@ impl Pass {
 
     /// The pipeline that draws into a target of `format`, blending over it
     /// (`blend`) or not.
-    fn pipeline(&self, device: &ID3D12Device, format: DXGI_FORMAT, blend: bool) -> Option<ID3D12PipelineState> {
+    fn pipeline(&self, device: &ID3D12Device, format: DXGI_FORMAT, blend: bool, sharp: bool) -> Option<ID3D12PipelineState> {
         let mut made = self.made.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((_, _, pipeline)) = made.iter().find(|m| (m.0, m.1) == (format.0, blend)) {
+        if let Some((_, _, _, pipeline)) = made.iter().find(|m| (m.0, m.1, m.2) == (format.0, blend, sharp)) {
             return pipeline.clone();
         }
-        let pipeline = match self.make(device, format, blend) {
+        let pipeline = match self.make(device, format, blend, sharp) {
             Ok(pipeline) => Some(pipeline),
             Err(e) => {
                 tracing::warn!(error = %e, format = format.0, blend, "present planes: no pipeline to draw one, it is not shown");
                 None
             }
         };
-        made.push((format.0, blend, pipeline.clone()));
+        made.push((format.0, blend, sharp, pipeline.clone()));
         pipeline
     }
 
-    fn make(&self, device: &ID3D12Device, format: DXGI_FORMAT, blend: bool) -> windows::core::Result<ID3D12PipelineState> {
+    fn make(&self, device: &ID3D12Device, format: DXGI_FORMAT, blend: bool, sharp: bool) -> windows::core::Result<ID3D12PipelineState> {
         use windows::core::s;
         let vs = crate::host::compile(SOURCE, s!("corner"), s!("vs_5_1"))?;
-        let ps = crate::host::compile(SOURCE, s!("texel"), s!("ps_5_1"))?;
+        let ps = crate::host::compile(SOURCE, if sharp { s!("texel_sharp") } else { s!("texel") }, s!("ps_5_1"))?;
         let code = |bytes: &[u8]| D3D12_SHADER_BYTECODE { pShaderBytecode: bytes.as_ptr().cast(), BytecodeLength: bytes.len() };
         let mut blending = D3D12_BLEND_DESC::default();
         blending.RenderTarget[0] = D3D12_RENDER_TARGET_BLEND_DESC {
@@ -257,8 +289,70 @@ pub(crate) fn record(
     viewed: DXGI_FORMAT,
     blend: bool,
 ) -> bool {
+    record_inner(host, list, back, size, format, plane, viewed, blend, None)
+}
+
+/// The native sharpener is opt-in and separate from the external upscaler
+/// settings. Single-plane titles have already composited HUD into the image.
+pub(crate) fn native_sharpen_strength(desc: &D3D12_RESOURCE_DESC, separate_ui: bool) -> Option<f32> {
+    static STRENGTH: OnceLock<Option<f32>> = OnceLock::new();
+    static COMPOSITE: OnceLock<bool> = OnceLock::new();
+    let strength = (*STRENGTH.get_or_init(|| {
+        let text = std::env::var("VODKA_TAAU_SHARPEN").ok()?;
+        let value = parse_native_strength(&text);
+        if value.is_none() && text.trim() != "0" {
+            tracing::warn!("VODKA_TAAU_SHARPEN requires a finite strength in (0, 1]; native sharpening off");
+        }
+        value
+    }))?;
+    if !separate_ui && !*COMPOSITE.get_or_init(|| std::env::var("VODKA_TAAU_SHARPEN_COMPOSITE").as_deref() == Ok("1")) {
+        return None;
+    }
+    // Known normalized SDR/PQ resource formats only. In particular do not
+    // reinterpret integer, sRGB-typed, floating scRGB or MSAA resources.
+    if desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D
+        || desc.DepthOrArraySize != 1
+        || desc.SampleDesc.Count != 1
+        || desc.Flags.0 & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE.0 != 0
+        || !matches!(desc.Format.0, 23 | 24 | 27 | 28 | 87 | 90)
+    {
+        return None;
+    }
+    Some(strength)
+}
+
+fn parse_native_strength(text: &str) -> Option<f32> {
+    let v = text.trim().parse::<f32>().ok()?;
+    (v.is_finite() && v > 0.0 && v <= 1.0).then_some(v)
+}
+
+/// A direct draw into the existing swap-chain buffer; no extra scene texture.
+/// Caller owns the source and destination barriers and the copy fallback.
+pub(crate) fn record_native_sharpen(
+    host: &crate::host::Host,
+    list: &ID3D12GraphicsCommandList,
+    back: &ID3D12Resource,
+    size: [u32; 2],
+    format: DXGI_FORMAT,
+    plane: &ID3D12Resource,
+    strength: f32,
+) -> bool {
+    record_inner(host, list, back, size, format, plane, format, false, Some(strength))
+}
+
+fn record_inner(
+    host: &crate::host::Host,
+    list: &ID3D12GraphicsCommandList,
+    back: &ID3D12Resource,
+    size: [u32; 2],
+    format: DXGI_FORMAT,
+    plane: &ID3D12Resource,
+    viewed: DXGI_FORMAT,
+    blend: bool,
+    sharp: Option<f32>,
+) -> bool {
     let Some(pass) = pass(&host.device) else { return false };
-    let Some(pipeline) = pass.pipeline(&host.device, format, blend) else { return false };
+    let Some(pipeline) = pass.pipeline(&host.device, format, blend, sharp.is_some()) else { return false };
     let slot = pass.next.fetch_add(1, Ordering::Relaxed) % VIEWS;
     let view = D3D12_SHADER_RESOURCE_VIEW_DESC {
         Format: viewed,
@@ -282,7 +376,8 @@ pub(crate) fn record(
         list.SetGraphicsRootDescriptorTable(0, gpu);
         let hdr = crate::hdr::hdr_active();
         let flags: u32 = if hdr && blend { 2 } else if hdr { 1 } else { 0 };
-        let constants = [crate::hdr::paper_white().to_bits(), flags];
+        // The isolated sharp PS interprets this second root constant as strength.
+        let constants = [crate::hdr::paper_white().to_bits(), sharp.map_or(flags, f32::to_bits)];
         list.SetGraphicsRoot32BitConstants(1, constants.len() as u32, constants.as_ptr().cast(), 0);
         list.OMSetRenderTargets(1, Some(&target), false, None);
         list.RSSetViewports(&[D3D12_VIEWPORT {
@@ -298,4 +393,18 @@ pub(crate) fn record(
         list.DrawInstanced(3, 1, 0, 0);
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_native_strength;
+
+    #[test]
+    fn native_sharpen_strength_is_opt_in_and_bounded() {
+        for text in ["0", "-1", "1.01", "NaN", "inf", "off", ""] {
+            assert_eq!(parse_native_strength(text), None, "{text}");
+        }
+        assert_eq!(parse_native_strength(" 0.3 "), Some(0.3));
+        assert_eq!(parse_native_strength("1"), Some(1.0));
+    }
 }
