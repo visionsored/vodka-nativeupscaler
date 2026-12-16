@@ -51,6 +51,13 @@ test('each editable launcher, title, path and binding setting has exactly one se
   ].sort())
 })
 
+test('native TAAU sharpness is independently selectable in the upscaling section', () => {
+  const field = launchFields.find(f => f.key === 'nativeTaauSharpness')
+  assert.equal(field.control, 'select')
+  assert.deepEqual(field.choices.map(([id]) => id), ['auto', 'default', 'clarity-0', 'clarity-25', 'clarity-50', 'clarity-75', 'clarity-100', 'detail'])
+  assert.ok(settingsSections(definitions).find(s => s.id === 'upscaling').keys.includes(field.key))
+})
+
 test('Game pairs the experimental rain toggle with its live F10 override', () => {
   const game = settingsSections(definitions).find(s => s.id === 'game')
   const toggle = launchFields.find(f => f.key === 'rainFix')

@@ -1,4 +1,8 @@
 export default {
+  "Native TAAU sharpness": "Nitidez TAAU nativa",
+  "Auto: enhanced 75%. Default: stock TAAU. Off: no sharpening. Restart the game to apply changes.": "Auto: perfil mejorado al 75 %. Predeterminado: TAAU original. Desactivado: sin nitidez adicional. Reinicia el juego para aplicar cambios.",
+  "Select Game Default (TAAU) to adjust native sharpening.": "Selecciona Game Default (TAAU) para ajustar la nitidez nativa.",
+  "V0.10": "V0.10",
   "Approx. VRAM fit": "Uso estimado de VRAM",
   "{0} / {1} GB usable": "{0} / {1} GB utilizables",
   "Heavy VRAM": "Alto uso de VRAM",

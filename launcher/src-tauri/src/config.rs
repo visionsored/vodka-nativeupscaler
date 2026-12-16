@@ -90,6 +90,7 @@ pub struct LaunchOptions {
     pub dlss_int8: String,
     pub rt: String,
     pub mip_bias: Option<f32>,
+    pub native_taau_sharpness: String,
     /// Zero lets the runtime choose based on the available CPU threads.
     pub subrender_workers: u8,
     pub lazy_pipelines: bool,
@@ -133,6 +134,7 @@ impl Default for LaunchOptions {
             dlss_int8: "off".into(),
             rt: "hardware".into(),
             mip_bias: None,
+            native_taau_sharpness: "auto".into(),
             subrender_workers: 0,
             lazy_pipelines: false,
             prepare_mode: "full".into(),
@@ -339,6 +341,12 @@ impl Config {
         ensure!(
             SUPPORTED_GAME_LANGUAGES.contains(&options.game_language.as_str()),
             "Choose a supported game language"
+        );
+        ensure!(
+            matches!(options.native_taau_sharpness.as_str(),
+                "auto" | "default" | "detail" | "clarity-0" | "clarity-25" |
+                "clarity-50" | "clarity-75" | "clarity-100"),
+            "Choose a supported native TAAU sharpening profile"
         );
         ensure!(
             options.mip_bias.is_none_or(f32::is_finite),

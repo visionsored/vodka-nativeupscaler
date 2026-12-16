@@ -1,4 +1,8 @@
 export default {
+  "Native TAAU sharpness": "حدة TAAU الأصلية",
+  "Auto: enhanced 75%. Default: stock TAAU. Off: no sharpening. Restart the game to apply changes.": "تلقائي: تحسين بنسبة 75%. افتراضي: TAAU الأصلي. إيقاف: بلا زيادة حدة. أعد تشغيل اللعبة لتطبيق التغييرات.",
+  "Select Game Default (TAAU) to adjust native sharpening.": "اختر Game Default (TAAU) لضبط الحدة الأصلية.",
+  "V0.10": "V0.10",
   "Approx. VRAM fit": "تقدير استهلاك ذاكرة الفيديو",
   "{0} / {1} GB usable": "{0} / {1} غيغابايت متاحة",
   "Heavy VRAM": "استهلاك مرتفع لذاكرة الفيديو",

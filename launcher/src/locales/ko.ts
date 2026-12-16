@@ -1,6 +1,10 @@
 // Full Korean (ko) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "Native TAAU sharpness": "네이티브 TAAU 선명도",
+  "Auto: enhanced 75%. Default: stock TAAU. Off: no sharpening. Restart the game to apply changes.": "자동: 개선 프로필 75%. 기본값: 원본 TAAU. 끔: 선명화 없음. 변경 사항을 적용하려면 게임을 다시 시작하세요.",
+  "Select Game Default (TAAU) to adjust native sharpening.": "네이티브 선명도를 조정하려면 Game Default (TAAU)를 선택하세요.",
+  "V0.10": "V0.10",
   "Approx. VRAM fit": "예상 VRAM 사용량",
   "{0} / {1} GB usable": "{0} / {1} GB 사용 가능",
   "Heavy VRAM": "VRAM 사용량 높음",

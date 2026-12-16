@@ -1,6 +1,10 @@
 // Traduction française du lanceur VODKA.
 // La clé est le texte anglais source ; utilisez les mêmes arguments numérotés ({0}, {1}…) dans la traduction.
 export default {
+  "Native TAAU sharpness": "Netteté TAAU native",
+  "Auto: enhanced 75%. Default: stock TAAU. Off: no sharpening. Restart the game to apply changes.": "Auto : profil amélioré à 75 %. Par défaut : TAAU d’origine. Désactivé : sans accentuation. Redémarre le jeu pour appliquer les changements.",
+  "Select Game Default (TAAU) to adjust native sharpening.": "Sélectionne Game Default (TAAU) pour régler la netteté native.",
+  "V0.10": "V0.10",
   "Approx. VRAM fit": "Utilisation estimée de la VRAM",
   "{0} / {1} GB usable": "{0} / {1} Go utilisables",
   "Heavy VRAM": "VRAM élevée",

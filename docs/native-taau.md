@@ -302,3 +302,38 @@ Binding logs are opt-in and rate-limited per target program to one per
 targets where resolvable. A successful bind means the pipeline was
 prepared; it does not prove execution on the GPU. Use the existing
 diagnostic operation capture when the recorded dimensions are ambiguous.
+
+
+## V0.11 — native clarity control
+
+The new profiles retain the game's original square-root contrast response and
+set its peak negative lobe to 0, 0.14, 0.175, 0.20 or 0.21 for the 0/25/50/75/100
+choices. V0.10 used 0.21 times the linear contrast ratio; V0.11 at 75% responds
+more strongly to mid-contrast detail while keeping the maximum magnitude below
+V0.10's. No new render pass, resource, texture read, model or history buffer is
+added. This is native filter tuning, not a DLAA neural reconstruction model.
+The V0.7–0.9 spatial, history and subpixel options are unchanged. Stronger
+mid-contrast sharpening can also reveal noise, shimmer and ringing, especially
+around thin foliage, text and bright lights; validate matched moving footage.
+
+In the launcher, select **Game Default (TAAU)** and find **Native TAAU sharpness**
+under Upscaling & Frame Gen. Auto uses the enhanced V0.7–V0.9 stages and 75%
+clarity unless the launch script supplies explicit A/B values. Default restores
+all four original native stages. Off removes the sharpen lobe while retaining
+the enhanced reconstruction stages. The V0.10 option preserves the previous
+linear-ratio filter. Explicit choices override only the sharpening script value
+(except Default, which disables all four experimental stages). Changes require
+a new game process. External upscaler selections do not receive these rules.
+For direct core/benchmark launches, explicitly set LARP_UPSCALER=off and the
+four VODKA_TAAU_* options; no launcher configuration is assumed by a direct run.
+Use Launch-Native-TAAU-V011.ps1 with the launcher setting Auto for scripted A/B.
+
+Only exact previously identified program hashes are modified; unsupported title
+shaders retain stock behavior. The provided shader keys came from Series X
+1.0.2.1, so verify actual matching and execution on Series S as well. A profile
+change creates a different per-program shader cache digest; existing unrelated
+cache entries remain usable. Do not delete the whole shader cache. No live
+Windows/D3D12 image quality or performance measurement has been obtained for
+this profile at commit time. Compare matched day/night scenes and motion on the
+same resolution/console preset; do not infer quality equivalence from unmatched
+PS5 Pro footage.

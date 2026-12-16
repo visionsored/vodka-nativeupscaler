@@ -146,6 +146,76 @@ pub(crate) fn dry_check(mut config: Config) -> Result<String> {
     ctx.preflight(&child, true)
 }
 
+const NATIVE_TAAU_KEYS: [&str; 4] = [
+    "VODKA_TAAU_RECONSTRUCTION", "VODKA_TAAU_HISTORY",
+    "VODKA_TAAU_SUBPIXEL", "VODKA_TAAU_NATIVE_SHARPEN",
+];
+
+fn native_taau_profiles(selection: &str, native: bool, inherited: impl Fn(&str) -> Option<String>) -> Option<[String; 4]> {
+    if !native { return None; }
+    if selection == "default" { return Some(std::array::from_fn(|_| "off".into())); }
+    let allowed: [&[&str]; 4] = [
+        &["detail", "off"], &["detail", "responsive", "off"],
+        &["detail", "off"],
+        &["soft", "crisp", "detail", "off", "clarity-0", "clarity-25",
+          "clarity-50", "clarity-75", "clarity-100"],
+    ];
+    let defaults = ["detail", "detail", "detail", "clarity-75"];
+    let mut profiles = std::array::from_fn(|i| {
+        inherited(NATIVE_TAAU_KEYS[i]).filter(|v| allowed[i].contains(&v.as_str()))
+            .unwrap_or_else(|| defaults[i].into())
+    });
+    if selection != "auto" {
+        if allowed[3].contains(&selection) {
+            profiles[3] = selection.into();
+        } else {
+            // Invalid legacy/hand-edited preference must fail closed.
+            return Some(std::array::from_fn(|_| "off".into()));
+        }
+    }
+    Some(profiles)
+}
+
+fn configure_native_taau(child: &mut Command, selection: &str, native: bool) {
+    match native_taau_profiles(selection, native, |key| std::env::var(key).ok()) {
+        Some(profiles) => {
+            if profiles.iter().any(|p| p != "off") {
+                child.env("LARP_UPSCALER", "off");
+            }
+            for (key, profile) in NATIVE_TAAU_KEYS.into_iter().zip(profiles) {
+                child.env(key, profile);
+            }
+            // Do not stack the older presentation sharpener with the native filter.
+            child.env_remove("VODKA_TAAU_SHARPEN");
+            child.env_remove("VODKA_TAAU_SHARPEN_COMPOSITE");
+        }
+        None => {
+            for key in NATIVE_TAAU_KEYS { child.env_remove(key); }
+        }
+    }
+}
+
+#[cfg(test)]
+mod native_taau_profile_tests {
+    use super::*;
+    #[test]
+    fn native_profiles_follow_the_launcher_choice_and_preserve_explicit_ab_controls() {
+        let expected = ["detail", "detail", "detail", "clarity-75"].map(str::to_owned);
+        assert_eq!(native_taau_profiles("auto", true, |_| None), Some(expected));
+        assert_eq!(native_taau_profiles("auto", false, |_| None), None);
+        let off = ["off"; 4].map(str::to_owned);
+        assert_eq!(native_taau_profiles("default", true, |_| Some("detail".into())), Some(off.clone()));
+        assert_eq!(native_taau_profiles("invalid", true, |_| None), Some(off));
+        let inherited = |key: &str| (key == NATIVE_TAAU_KEYS[1] || key == NATIVE_TAAU_KEYS[3]).then(|| "off".into());
+        let auto = native_taau_profiles("auto", true, inherited).unwrap();
+        assert_eq!(auto[1], "off");
+        assert_eq!(auto[3], "off");
+        let explicit = native_taau_profiles("clarity-100", true, inherited).unwrap();
+        assert_eq!(explicit[1], "off");
+        assert_eq!(explicit[3], "clarity-100");
+    }
+}
+
 pub(super) fn build(
     ctx: &LaunchContext,
     config: &Config,
@@ -199,6 +269,15 @@ pub(super) fn build(
     };
     child.env("LARP_SHADER_REPLACE", dir);
     let launch = &config.launch;
+    let saved_settings = if paths.data_dir.is_absolute() {
+        settings::load(&paths.data_dir).unwrap_or_default()
+    } else {
+        Values::new()
+    };
+    // Apply the same launch-time shader rules for Play and shader preparation.
+    // Rules are pinned only for explicitly selected native TAAU.
+    configure_native_taau(&mut child, &launch.native_taau_sharpness,
+        saved_settings.get("upscaler").map(String::as_str) == Some("off"));
     if kind == Kind::Shaders {
         // Match the screen effects selected during play without requiring a writable profile.
         if paths.data_dir.is_absolute() {
@@ -303,22 +382,6 @@ pub(super) fn build(
             ctx.inherited("LARP_STREAMLINE_DIR")
                 .unwrap_or(dir.as_os_str()),
         );
-    }
-    let saved_settings = if paths.data_dir.is_absolute() {
-        settings::load(&paths.data_dir).unwrap_or_default()
-    } else {
-        Values::new()
-    };
-    // Native shader rules are launch-time and cannot be shared with a
-    // run that may switch to external upscalers. The Windows launcher
-    // strips managed inherited LARP_UPSCALER, so explicitly pin the
-    // saved native setting when the user requests experimental TAAU.
-    if saved_settings.get("upscaler").map(String::as_str) == Some("off")
-        && ["VODKA_TAAU_RECONSTRUCTION", "VODKA_TAAU_HISTORY",
-            "VODKA_TAAU_SUBPIXEL", "VODKA_TAAU_NATIVE_SHARPEN"]
-            .iter().any(|key| std::env::var(key).is_ok_and(|v| matches!(v.as_str(), "detail" | "responsive" | "soft" | "crisp")))
-    {
-        child.env("LARP_UPSCALER", "off");
     }
     let xess_fg_mult = if saved_settings.get("frame_generator").map(String::as_str) == Some("xess")
     {

@@ -263,6 +263,9 @@ function getFieldDimState(key: string): { disabled: boolean; offHint?: string } 
   if (!isNvidiaGpu() && ['dlssPreset', 'dlssInt8', 'ray_reconstruction', 'reflex', 'mfgUnlocker', 'useMfgUnlocker'].includes(key)) {
     return { disabled: true, offHint: t('DLSS needs an RTX card. FSR works on most GPUs.') }
   }
+  if (key === 'nativeTaauSharpness' && up !== 'off') {
+    return { disabled: true, offHint: t('Select Game Default (TAAU) to adjust native sharpening.') }
+  }
   if (key === 'scaling_mode' && up !== 'off') {
     return { disabled: true, offHint: t('Select Game Default (TAAU) to adjust the native render ratio.') }
   }

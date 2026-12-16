@@ -1,6 +1,10 @@
 // Traditional Chinese launcher translations.
 // Adapted from the Simplified Chinese catalog with OpenCC and Taiwan-specific wording.
 export default {
+  "Native TAAU sharpness": "原生 TAAU 銳利度",
+  "Auto: enhanced 75%. Default: stock TAAU. Off: no sharpening. Restart the game to apply changes.": "自動：75% 增強預設。預設：原始 TAAU。關閉：不銳化。變更需要重新啟動遊戲。",
+  "Select Game Default (TAAU) to adjust native sharpening.": "選擇 Game Default (TAAU) 以調整原生銳利度。",
+  "V0.10": "V0.10",
   "Approx. VRAM fit": "預估顯示記憶體用量",
   "{0} / {1} GB usable": "{0} / {1} GB 可用",
   "Heavy VRAM": "顯示記憶體用量高",

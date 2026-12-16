@@ -1,5 +1,9 @@
 // English keys are also the fallback strings used by the launcher.
 export default {
+  "Native TAAU sharpness": "Резкость нативного TAAU",
+  "Auto: enhanced 75%. Default: stock TAAU. Off: no sharpening. Restart the game to apply changes.": "Авто: улучшенный профиль 75%. По умолчанию: исходный TAAU. Выкл.: без повышения резкости. Для применения изменений перезапустите игру.",
+  "Select Game Default (TAAU) to adjust native sharpening.": "Выберите Game Default (TAAU), чтобы настроить нативную резкость.",
+  "V0.10": "V0.10",
   "Approx. VRAM fit": "Оценка расхода видеопамяти",
   "{0} / {1} GB usable": "{0} / {1} ГБ доступно",
   "Heavy VRAM": "Высокий расход видеопамяти",

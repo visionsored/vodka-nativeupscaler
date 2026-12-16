@@ -1,6 +1,10 @@
 // Full Japanese (ja) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "Native TAAU sharpness": "ネイティブ TAAU のシャープネス",
+  "Auto: enhanced 75%. Default: stock TAAU. Off: no sharpening. Restart the game to apply changes.": "自動: 強化プロファイル75%。既定: 元のTAAU。オフ: シャープ化なし。変更の適用にはゲームの再起動が必要です。",
+  "Select Game Default (TAAU) to adjust native sharpening.": "ネイティブのシャープネスを調整するには Game Default (TAAU) を選択してください。",
+  "V0.10": "V0.10",
   "Approx. VRAM fit": "VRAM 使用量の目安",
   "{0} / {1} GB usable": "{0} / {1} GB（使用可能）",
   "Heavy VRAM": "VRAM 負荷大",

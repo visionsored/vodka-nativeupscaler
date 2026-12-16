@@ -181,6 +181,27 @@ const TAAU_SHARP_DETAIL: &[Code] = &[
     Code { len: 768, fnv: 0xb3033842acf0677b, from: 0x21c, to: 0x224, words: &[0xd5078012, 0x00022912], every_host: true },
 ];
 
+// V0.11: use the native shader's original square-root contrast response
+// with an explicit bounded peak. V0.10's linear ratio strongly suppresses
+// mid-contrast details. The sqrt curve restores those details without a new
+// pass, extra taps, history surfaces, or a stronger peak than V0.10.
+// The original exposure/alpha processing and all resource bindings stay intact.
+// Only the two proven float literals are changed; the original contrast
+// instruction is deliberately retained. Visual validation is still required.
+macro_rules! taau_clarity {
+    ($bits:expr) => {
+        &[
+            Code { len: 768, fnv: 0xb3033842acf0677b, from: 0x1ec, to: 0x1f0, words: &[$bits], every_host: true },
+            Code { len: 768, fnv: 0xb3033842acf0677b, from: 0x20c, to: 0x210, words: &[0], every_host: true },
+        ]
+    };
+}
+const TAAU_CLARITY_0: &[Code] = taau_clarity!(0x00000000);
+const TAAU_CLARITY_25: &[Code] = taau_clarity!(0xbe0f5c29);
+const TAAU_CLARITY_50: &[Code] = taau_clarity!(0xbe333333);
+const TAAU_CLARITY_75: &[Code] = taau_clarity!(0xbe4ccccd);
+const TAAU_CLARITY_100: &[Code] = taau_clarity!(0xbe570a3d);
+
 // This is launch-time, not a live control. Require the explicit native-only
 // launch override so a normal DLSS/FSR/XeSS run cannot select the code rules.
 fn native_taau_launch() -> bool {
@@ -205,6 +226,11 @@ fn select_taau_sharp(value: Option<&str>) -> &'static [Code] {
         Some("soft") => TAAU_SHARP_SOFT,
         Some("crisp") => TAAU_SHARP_CRISP,
         Some("detail") => TAAU_SHARP_DETAIL,
+        Some("clarity-0") => TAAU_CLARITY_0,
+        Some("clarity-25") => TAAU_CLARITY_25,
+        Some("clarity-50") => TAAU_CLARITY_50,
+        Some("clarity-75") => TAAU_CLARITY_75,
+        Some("clarity-100") => TAAU_CLARITY_100,
         _ => &[],
     }
 }
@@ -1603,6 +1629,38 @@ mod native_taau_detail_tests {
             }
         }
         assert!(cubic(0.5,-1.0)[0] < cubic(0.5,-0.5)[0]);
+    }
+
+    #[test]
+    fn native_taau_clarity_levels_are_bounded_and_cache_distinct() {
+        let levels = ["clarity-0", "clarity-25", "clarity-50", "clarity-75", "clarity-100"];
+        let key = 0xb3033842acf0677b;
+        let mut previous = -1.0f64;
+        let mut digests = std::collections::HashSet::new();
+        for level in levels {
+            let rules = select_taau_sharp(Some(level));
+            assert_eq!(rules.len(), 2);
+            assert_eq!(rules[0].from, 0x1ec);
+            assert_eq!(rules[1].from, 0x20c);
+            assert_eq!(rules[1].words, &[0]);
+            assert_eq!(taau_sharp_rules(768, key ^ 1, rules).count(), 0);
+            assert_eq!(taau_sharp_rules(772, key, rules).count(), 0);
+            let peak = -f64::from(f32::from_bits(rules[0].words[0]));
+            assert!(peak > previous && peak <= 0.210001);
+            previous = peak;
+            for i in 0..=1000 {
+                let ratio = f64::from(i) / 1000.0;
+                let w = -peak * ratio.sqrt();
+                assert!(w.is_finite() && w <= 0.0 && 1.0 + 4.0*w >= 0.159);
+            }
+            let mut feed = Feed(blake3::Hasher::new());
+            assert!(feed_replacements(&mut feed, taau_sharp_rules(768, key, rules)));
+            assert!(digests.insert(*feed.0.finalize().as_bytes()));
+        }
+        let recommended = -f64::from(f32::from_bits(TAAU_CLARITY_75[0].words[0]));
+        for ratio in [0.25f64, 0.5, 0.75] {
+            assert!(recommended * ratio.sqrt() > 0.21 * ratio);
+        }
     }
 
     #[test]

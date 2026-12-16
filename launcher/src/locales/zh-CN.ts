@@ -1,5 +1,9 @@
 // Simplified Chinese launcher translations — originally contributed by @megumiss (PR #137).
 export default {
+  "Native TAAU sharpness": "原生 TAAU 锐度",
+  "Auto: enhanced 75%. Default: stock TAAU. Off: no sharpening. Restart the game to apply changes.": "自动：75% 增强预设。默认：原始 TAAU。关闭：不锐化。更改需要重启游戏。",
+  "Select Game Default (TAAU) to adjust native sharpening.": "选择 Game Default (TAAU) 以调整原生锐度。",
+  "V0.10": "V0.10",
   "Approx. VRAM fit": "显存占用估算",
   "{0} / {1} GB usable": "{0} / {1} GB 可用",
   "Heavy VRAM": "显存占用高",

@@ -1,9 +1,9 @@
-name: Native TAAU V0.10 preview release
+name: Native TAAU V0.11 preview release
 on:
   workflow_dispatch:
   push:
     branches:
-      - native-taau/v0.10
+      - native-taau/v0.11
 permissions:
   contents: read
 jobs:
@@ -48,13 +48,22 @@ jobs:
           node-version: '24'
       - name: Install pnpm
         run: npm install --global pnpm@11.21.0
+      - name: Test launcher native profile and localization
+        shell: pwsh
+        run: |
+          Push-Location launcher
+          pnpm install --frozen-lockfile
+          node --experimental-strip-types --test tests/settings-sections.test.mjs tests/localization.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+          cargo test --locked --manifest-path launcher/src-tauri/Cargo.toml native_taau_profile_tests
       - name: Build and verify portable release
         shell: powershell
         run: .\scripts\build-release.ps1 -SkipInstaller
       - name: Stage native TAAU launch script and guide
         shell: pwsh
         run: |
-          Copy-Item 'scripts/Launch-Native-TAAU-V010.ps1' 'dist/Launch-Native-TAAU-V010.ps1'
+          Copy-Item 'scripts/Launch-Native-TAAU-V011.ps1' 'dist/Launch-Native-TAAU-V011.ps1'
           Copy-Item 'docs/native-taau.md' 'dist/native-taau.md'
       - uses: actions/upload-artifact@v4
         with:
@@ -62,12 +71,12 @@ jobs:
           path: |
             dist/vodka-win64.zip
             dist/SHA256SUMS.txt
-            dist/Launch-Native-TAAU-V010.ps1
+            dist/Launch-Native-TAAU-V011.ps1
             dist/native-taau.md
           if-no-files-found: error
 
   publish:
-    if: github.ref == 'refs/heads/native-taau/v0.10'
+    if: github.ref == 'refs/heads/native-taau/v0.11'
     needs: [diagnostics, portable]
     runs-on: ubuntu-latest
     permissions:
@@ -90,18 +99,18 @@ jobs:
           test -s diagnostic/native-taau.md
           (cd release && sha256sum --check SHA256SUMS.txt)
           (cd diagnostic && zip -q -r ../release/native-taau-diagnostic-core.zip .)
-          (cd release && sha256sum vodka-win64.zip native-taau-diagnostic-core.zip Launch-Native-TAAU-V010.ps1 native-taau.md > SHA256SUMS.txt)
+          (cd release && sha256sum vodka-win64.zip native-taau-diagnostic-core.zip Launch-Native-TAAU-V011.ps1 native-taau.md > SHA256SUMS.txt)
       - name: Publish preview to this fork
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          tag="native-taau-v0.10-preview-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          tag="native-taau-v0.11-preview-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
           cat > notes.md <<'EOF'
           Experimental native TAAU preview based on VODKA 0.7.6.
 
-          **V0.7 spatial cubic reconstruction, V0.8 guarded temporal blend, V0.9 subpixel reprojection sampling, and V0.10 contrast-adaptive sharpening.** Independent native frame generation is not implemented.
+          **V0.7 spatial cubic reconstruction, V0.8 guarded temporal blend, V0.9 subpixel reprojection sampling, V0.10 contrast-adaptive sharpening, and V0.11 adjustable native clarity.** Independent native frame generation is not implemented.
           Windows build and shader-rule tests must pass before publication. Image quality, gameplay, VRAM and performance remain unverified.
 
           Assets:
@@ -109,8 +118,8 @@ jobs:
           - native-taau-diagnostic-core.zip: separate diagnostics-enabled core and research instructions. Use only in an isolated copy of the portable installation for capturing native resource bindings.
           - SHA256SUMS.txt: checksums for both ZIPs.
 
-          Extract the portable ZIP into a new directory, place Launch-Native-TAAU-V010.ps1 next to vodka-launcher.exe, and launch the script in a new PowerShell session after closing any other launchers. Select Game Default (TAAU), Series X, 2560x1440 output and 1/1 render scale. Disable FG and Frame Warp. Do not overwrite an existing installation or use the upstream updater. The normal launcher keeps the native modifications disabled by default. The guide and script describe independent A/B toggles. These are experimental conventional shader modifications, not a neural model or a verified match for DLSS Preset M.
+          Extract the portable ZIP into a new directory, place Launch-Native-TAAU-V011.ps1 next to vodka-launcher.exe, and launch the script in a new PowerShell session after closing any other launchers. Select Game Default (TAAU), Series S, 2560x1440 output and 1/1 render scale. Disable FG and Frame Warp. Do not overwrite an existing installation or use the upstream updater. When Game Default (TAAU) is selected, Native TAAU sharpness Auto uses the enhanced 75% profile; choose Default to restore stock TAAU. Restart the game to change profiles. Only matching native shader hashes are modified. The guide and script describe independent A/B toggles. These are experimental conventional shader modifications, not a neural model or a verified match for DLSS Preset M.
           EOF
-          gh release create "$tag" release/vodka-win64.zip release/native-taau-diagnostic-core.zip release/SHA256SUMS.txt release/Launch-Native-TAAU-V010.ps1 release/native-taau.md \
+          gh release create "$tag" release/vodka-win64.zip release/native-taau-diagnostic-core.zip release/SHA256SUMS.txt release/Launch-Native-TAAU-V011.ps1 release/native-taau.md \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "Native TAAU V0.10 Detail Preview" --notes-file notes.md
+            --title "Native TAAU V0.11 Clarity Preview" --notes-file notes.md

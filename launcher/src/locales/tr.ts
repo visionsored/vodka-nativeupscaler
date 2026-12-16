@@ -1,4 +1,8 @@
 export default {
+  "Native TAAU sharpness": "Yerel TAAU keskinliği",
+  "Auto: enhanced 75%. Default: stock TAAU. Off: no sharpening. Restart the game to apply changes.": "Otomatik: %75 geliştirilmiş profil. Varsayılan: özgün TAAU. Kapalı: keskinleştirme yok. Değişiklikleri uygulamak için oyunu yeniden başlatın.",
+  "Select Game Default (TAAU) to adjust native sharpening.": "Yerel keskinliği ayarlamak için Game Default (TAAU) seçin.",
+  "V0.10": "V0.10",
   "Approx. VRAM fit": "Tahmini VRAM kullanımı",
   "{0} / {1} GB usable": "{0} / {1} GB kullanılabilir",
   "Heavy VRAM": "Yüksek VRAM kullanımı",
