@@ -255,6 +255,23 @@ fn taau_spatial_rules(len: usize, fnv: u64, enabled: bool) -> impl Iterator<Item
     TAAU_SPATIAL_DETAIL.iter().filter(move |r| enabled && r.len == len && r.fnv == fnv)
 }
 
+// V0.8: a separate detail-biased setting for the guarded blend from
+// V0.4. Keep every rejection test, bound, and stored history intact.
+const TAAU_HISTORY_DETAIL: &[Code] = &[
+    Code { len: 15616, fnv: 0x6a1b6cf61f3101fe, from: 0x363c, to: 0x3640, words: &[0x3f59999a], every_host: true },
+    Code { len: 7552, fnv: 0x259cbf5868b3b5da, from: 0x16bc, to: 0x16c0, words: &[0x3f59999a], every_host: true },
+];
+
+fn taau_history_detail_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| native_taau_launch()
+        && std::env::var("VODKA_TAAU_HISTORY").as_deref() == Ok("detail"))
+}
+
+fn taau_history_detail_rules(len: usize, fnv: u64, enabled: bool) -> impl Iterator<Item = &'static Code> {
+    TAAU_HISTORY_DETAIL.iter().filter(move |r| enabled && r.len == len && r.fnv == fnv)
+}
+
 const S_NOP: u32 = 0xBF80_0000;
 
 /// The rules for a program's GFX10 code as stored, on this host, in the table's
@@ -269,6 +286,7 @@ fn code_rules_for(len: usize, fnv: u64) -> impl Iterator<Item = &'static Code> {
         .chain(taau_sharp_rules(len, fnv, taau_sharp_profile()))
         .chain(taau_history_rules(len, fnv, taau_history_enabled()))
         .chain(taau_spatial_rules(len, fnv, taau_spatial_enabled()))
+        .chain(taau_history_detail_rules(len, fnv, taau_history_detail_enabled()))
 }
 
 fn code_rules_with(
