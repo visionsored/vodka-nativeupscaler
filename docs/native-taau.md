@@ -187,3 +187,31 @@ at 0x363c) and 259cbf5868b3b5da (7552 bytes, literal at 0x16bc). Both
 original literals and their surrounding FMA instructions were confirmed
 in the uploaded containers. Shader execution and Windows compilation
 remain unverified.
+
+## V0.5 — adaptive native sharpening profile and texture-detail guidance
+
+The native sharpen pass is already contrast-adaptive. The new crisp
+preset raises its base lobe magnitude from 0.125 to 0.15 and lowers the
+strength coefficient from 0.075 to 0.045. For a title strength in [0,1],
+the coefficient remains below the stock maximum (0.195 versus 0.20).
+The local contrast modulation, exposure and alpha handling remain the
+game's original logic. No new resource, pass, sample or history buffer is
+added. This is a new tuning profile, not a new adaptive algorithm; its
+runtime effect and visual quality still require validation.
+
+```powershell
+$env:LARP_UPSCALER = 'off'
+$env:VODKA_TAAU_NATIVE_SHARPEN = 'crisp'
+$env:VODKA_TAAU_HISTORY = 'responsive'
+```
+
+Texture detail: retain the existing explicit `LARP_MIP_BIAS` control rather
+than introducing a second competing sampler modifier. A/B test with no
+extra bias first, and separately with a small negative offset such as
+-0.25 if VRAM and streaming headroom allow. The title's existing texture
+LOD policy and streaming budgets remain unchanged by default. A negative
+bias can raise texture demand or aliasing and is not a free performance
+optimization. Do not combine with the old display sharpener by default.
+
+All presets require a direct native-only launch, are independently opt-in,
+and are keyed into the existing per-program code-rule cache digest.

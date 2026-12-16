@@ -151,6 +151,23 @@ const TAAU_SHARP_SOFT: &[Code] = &[
     },
 ];
 
+// The original filter already modulates its lobe by local contrast. This
+// profile increases the base response but reduces its slope: for a title
+// strength in [0,1] the peak magnitude is 0.195, below stock's 0.20.
+// Do not change the exposure, alpha or neighborhood reads.
+const TAAU_SHARP_CRISP: &[Code] = &[
+    Code {
+        len: 768, fnv: 0xb303_3842_acf0_677b,
+        from: 0x1ec, to: 0x1f0, words: &[0xbe19_999a], // -0.15
+        every_host: true,
+    },
+    Code {
+        len: 768, fnv: 0xb303_3842_acf0_677b,
+        from: 0x20c, to: 0x210, words: &[0xbd38_51ec], // -0.045
+        every_host: true,
+    },
+];
+
 // This is launch-time, not a live control. Require the explicit native-only
 // launch override so a normal DLSS/FSR/XeSS run cannot select the code rules.
 fn native_taau_launch() -> bool {
@@ -173,6 +190,7 @@ fn taau_sharp_profile() -> &'static [Code] {
 fn select_taau_sharp(value: Option<&str>) -> &'static [Code] {
     match value {
         Some("soft") => TAAU_SHARP_SOFT,
+        Some("crisp") => TAAU_SHARP_CRISP,
         _ => &[],
     }
 }
@@ -1369,6 +1387,26 @@ mod native_taau_tests {
             assert!(feed_replacements(&mut Feed(blake3::Hasher::new()), taau_history_rules(len, key, true)));
             assert!(!feed_replacements(&mut Feed(blake3::Hasher::new()), taau_history_rules(len, key, false)));
         }
+    }
+
+    #[test]
+    fn crisp_native_profile_keeps_the_nominal_lobe_bounded() {
+        let key = 0xb303_3842_acf0_677b;
+        let crisp = select_taau_sharp(Some("crisp"));
+        let soft = select_taau_sharp(Some("soft"));
+        let coefficient = |r: &Code| -f32::from_bits(r.words[0]);
+        for profile in [crisp, soft] {
+            assert_eq!(profile.len(), 2);
+            assert!(coefficient(&profile[0]) > 0.0);
+            assert!(coefficient(&profile[1]) > 0.0);
+            assert!(coefficient(&profile[0]) + coefficient(&profile[1]) <= 0.20);
+        }
+        let mut a = Feed(blake3::Hasher::new());
+        let mut b = Feed(blake3::Hasher::new());
+        assert!(feed_replacements(&mut a, taau_sharp_rules(768, key, crisp)));
+        assert!(feed_replacements(&mut b, taau_sharp_rules(768, key, soft)));
+        assert_ne!(a.0.finalize(), b.0.finalize());
+        assert_eq!(taau_sharp_rules(768, key ^ 1, crisp).count(), 0);
     }
 
     #[test]
