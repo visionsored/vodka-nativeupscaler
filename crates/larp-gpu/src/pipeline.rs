@@ -362,6 +362,13 @@ impl Shader {
                     Err(_) => crate::shader_replace::untranslated(&self.hash, self.stage),
                 }
                 if let Ok(t) = &mut done {
+                    if matches!(self.hash.as_str(), "22f4971293b8fdcc" | "df11dcd012cd7382" |
+                        "5d95d7d0aba73426" | "b9a8f6f7041f85aa") {
+                        let rules = larp_shader::emit::native_taau_rule_count(&self.container);
+                        tracing::info!(hash = %self.hash, rules, replacement = t.replaced,
+                            native_launch = std::env::var("LARP_UPSCALER").as_deref() == Ok("off"),
+                            "native TAAU: translated or cache-loaded target (rules selected; runtime bind logged separately)");
+                    }
                     crate::halves::translated(&self.hash, self.stage, &t.host);
                     #[cfg(feature = "diagnostics")]
                     if let [made, left] = t.host.lds_meetings

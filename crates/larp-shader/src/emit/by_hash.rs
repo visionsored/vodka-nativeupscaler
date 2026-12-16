@@ -168,6 +168,19 @@ const TAAU_SHARP_CRISP: &[Code] = &[
     },
 ];
 
+// V0.10: bounded contrast-adaptive native sharpening. Replace the
+// title-strength-dependent negative lobe by -0.21 * saturate(min/max).
+// The original square root is replaced by a clamped multiply of the
+// original ratio operands; this attenuates high-contrast edges more
+// than sqrt, while stronger near flat regions. The denominator
+// 1+4*lobe is at least 0.16 for a finite input; exposure, alpha,
+// neighboring samples and the existing store remain unchanged.
+const TAAU_SHARP_DETAIL: &[Code] = &[
+    Code { len: 768, fnv: 0xb3033842acf0677b, from: 0x1ec, to: 0x1f0, words: &[0xbe570a3d], every_host: true },
+    Code { len: 768, fnv: 0xb3033842acf0677b, from: 0x20c, to: 0x210, words: &[0x00000000], every_host: true },
+    Code { len: 768, fnv: 0xb3033842acf0677b, from: 0x21c, to: 0x224, words: &[0xd5078012, 0x00022912], every_host: true },
+];
+
 // This is launch-time, not a live control. Require the explicit native-only
 // launch override so a normal DLSS/FSR/XeSS run cannot select the code rules.
 fn native_taau_launch() -> bool {
@@ -191,6 +204,7 @@ fn select_taau_sharp(value: Option<&str>) -> &'static [Code] {
     match value {
         Some("soft") => TAAU_SHARP_SOFT,
         Some("crisp") => TAAU_SHARP_CRISP,
+        Some("detail") => TAAU_SHARP_DETAIL,
         _ => &[],
     }
 }
@@ -317,11 +331,27 @@ pub(super) fn code_rules(code: &[u8]) -> impl Iterator<Item = &'static Code> {
 fn code_rules_for(len: usize, fnv: u64) -> impl Iterator<Item = &'static Code> {
     code_rules_with(len, fnv, sun_tile_pack)
         .chain(water_tap_rules(len, fnv, water_taps_enabled))
-        .chain(taau_sharp_rules(len, fnv, taau_sharp_profile()))
+        .chain(native_taau_rules(len, fnv))
+}
+
+fn native_taau_rules(len: usize, fnv: u64) -> impl Iterator<Item = &'static Code> {
+    taau_sharp_rules(len, fnv, taau_sharp_profile())
         .chain(taau_history_rules(len, fnv, taau_history_enabled()))
         .chain(taau_spatial_rules(len, fnv, taau_spatial_enabled()))
         .chain(taau_history_detail_rules(len, fnv, taau_history_detail_enabled()))
         .chain(taau_subpixel_rules(len, fnv, taau_subpixel_enabled()))
+}
+
+/// The active native TAAU rules for this original container, including
+/// those served from a warm translation cache. Used only for targeted logs.
+pub fn native_taau_rule_count(container: &[u8]) -> usize {
+    if !native_taau_launch() {
+        return 0;
+    }
+    let Ok(c) = Container::parse(container) else { return 0 };
+    super::translated_program(&c).map_or(0, |p| {
+        native_taau_rules(p.code.len(), code_key(&p.code)).count()
+    })
 }
 
 fn code_rules_with(
@@ -1507,5 +1537,86 @@ mod native_taau_tests {
         let mut feed = Feed(blake3::Hasher::new());
         assert!(feed_replacements(&mut feed, taau_sharp_rules(768, key, profile)));
         assert!(!feed_replacements(&mut Feed(blake3::Hasher::new()), taau_sharp_rules(768, key ^ 1, profile)));
+    }
+}
+
+#[cfg(test)]
+mod native_taau_detail_tests {
+    use super::*;
+
+    #[test]
+    fn exact_program_scoping_and_no_overlaps() {
+        let cases = [
+            (TAAU_SPATIAL_DETAIL, 768, 0xc0a208da32de12e2, 8),
+            (TAAU_SUBPIXEL_DETAIL, 7552, 0x259cbf5868b3b5da, 8),
+            (TAAU_SUBPIXEL_DETAIL, 15616, 0x6a1b6cf61f3101fe, 8),
+            (TAAU_HISTORY_DETAIL, 7552, 0x259cbf5868b3b5da, 1),
+            (TAAU_HISTORY_DETAIL, 15616, 0x6a1b6cf61f3101fe, 1),
+            (TAAU_SHARP_DETAIL, 768, 0xb3033842acf0677b, 3),
+        ];
+        for (rules, len, key, count) in cases {
+            let matching = |r: &&Code| r.len == len && r.fnv == key;
+            let selected: Vec<_> = rules.iter().filter(matching).collect();
+            assert_eq!(selected.len(), count);
+            assert_eq!(rules.iter().filter(|r| r.len == len && r.fnv == key ^ 1).count(), 0);
+            let mut last = 0;
+            let mut actual = vec![0xabu8; len];
+            for r in &selected {
+                assert!(r.from >= last && r.to <= len);
+                assert_eq!(r.to - r.from, 4 * r.words.len());
+                last = r.to;
+            }
+            apply_code_rules(&mut actual, selected.iter().copied());
+            for (at, word) in actual.chunks_exact(4).enumerate() {
+                let expected = selected.iter().find(|r| r.from <= at * 4 && at * 4 < r.to)
+                    .map_or(0xababababu32, |r| r.words[at - r.from / 4]);
+                assert_eq!(u32::from_le_bytes(word.try_into().unwrap()), expected);
+            }
+            let mut f = Feed(blake3::Hasher::new());
+            assert!(feed_replacements(&mut f, selected.iter().copied()));
+        }
+        for r in TAAU_SUBPIXEL_DETAIL {
+            assert!(TAAU_HISTORY_DETAIL.iter().all(|h| r.fnv != h.fnv || r.to <= h.from || h.to <= r.from));
+            assert!(TAAU_HISTORY_RESPONSIVE.iter().all(|h| r.fnv != h.fnv || r.to <= h.from || h.to <= r.from));
+        }
+    }
+
+    // Mirrors the polynomial sequence changed in the three programs.
+    fn cubic(t: f64, a: f64) -> [f64; 4] {
+        let l = (-a) * (2.0*t*t - t*t*t - t);
+        let r = (-a) * t * (t*t - t);
+        let c0 = 1.0 + (a+2.0)*t*t*t - (a+3.0)*t*t;
+        [l, c0, 1.0-r-l-c0, r]
+    }
+    #[test]
+    fn cubic_preserves_dc_and_integer_samples() {
+        for a in [-0.5, -1.0] {
+            assert_eq!(cubic(0.0,a), [0.0,1.0,0.0,0.0]);
+            assert_eq!(cubic(1.0,a), [0.0,0.0,1.0,0.0]);
+            for i in 0..=1024 {
+                let t = f64::from(i)/1024.0;
+                let w = cubic(t,a);
+                let rev = cubic(1.0-t,a);
+                assert!((w.iter().sum::<f64>()-1.0).abs() < 1e-12);
+                for k in 0..4 { assert!((w[k]-rev[3-k]).abs() < 1e-12); }
+                assert!(w[0] <= 0.0 && w[3] <= 0.0 && w[1]+w[2] >= 1.0);
+            }
+        }
+        assert!(cubic(0.5,-1.0)[0] < cubic(0.5,-0.5)[0]);
+    }
+
+    #[test]
+    fn detail_sharpen_has_bounded_lobe_and_positive_denominator() {
+        let r = select_taau_sharp(Some("detail"));
+        assert_eq!(r.len(), 3);
+        assert_eq!(r[1].words, &[0]);
+        assert_eq!(r[2].words, &[0xd5078012, 0x00022912]);
+        let base = f64::from(f32::from_bits(r[0].words[0]));
+        for i in 0..=1000 {
+            let ratio = f64::from(i)/1000.0;
+            let w = base*ratio;
+            assert!(w >= -0.211 && w <= 0.0);
+            assert!(1.0+4.0*w >= 0.159);
+        }
     }
 }

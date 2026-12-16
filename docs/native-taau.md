@@ -240,3 +240,51 @@ while standing still, then once while moving the camera. Collect the
 resulting `frame-*-ops.txt` and launcher/runtime log.
 This is a binding investigation, not a performance benchmark or a completed
 FG implementation. Build and runtime verification on Windows are pending.
+
+
+## V0.7–V0.10 — native detail preview
+
+All four stages are independently opt-in at process launch. They are
+restricted to the exact GFX10 code keys extracted from the provided
+Series X 1.0.2.1 shader dump. Stock shaders, other title builds and
+external-upscaler launches keep their original code by default. No
+additional texture samples, history surfaces or GPU render passes are
+introduced by these edits. The existing per-program digest includes the
+selected code rules.
+
+| Version | Environment variable | Detail preset |
+| --- | --- | --- |
+| 0.7 | VODKA_TAAU_RECONSTRUCTION | sharper spatial cubic (a=-1 versus -0.5) |
+| 0.8 | VODKA_TAAU_HISTORY | guarded blend literal 0.98 -> 0.85 (separate from responsive 0.90) |
+| 0.9 | VODKA_TAAU_SUBPIXEL | sharper five-tap cubic reprojection, both resolve variants |
+| 0.10 | VODKA_TAAU_NATIVE_SHARPEN | -0.21 * saturate(min/max), stronger on similar-luminance samples and reduced on high-contrast edges |
+
+For V0.7 and V0.9 the polynomial for both axes changes coherently:
+the two outer coefficients double, and the central polynomial changes
+from 1 + 1.5*t^3 - 2.5*t^2 to 1 + t^3 - 2*t^2. Integer samples and
+constant-signal normalization are preserved. The negative lobes can
+cause ringing; this is a stronger cubic, not a neural reconstruction
+algorithm. The spatial pass may not execute at 1/1; the temporal
+reprojection still has fractional-pixel sampling even at native scale.
+
+V0.10 uses a fixed profile strength instead of the title's sharpening
+slider, bounds the ratio with a clamped multiply, preserves exposure
+and alpha processing, and keeps 1+4*w >= 0.16 for finite inputs.
+This is not a guarantee of halo-free output. The stronger low-contrast
+response may accentuate fine texture or noise.
+
+Select Game Default (TAAU) in the launcher before Play. Use the provided
+Launch-Native-TAAU-V010.ps1 to enable all four options in an isolated
+portable installation. The launcher explicitly pins LARP_UPSCALER=off
+only when native is saved and these opt-in values are present; do not
+switch upscalers mid-session. For A/B comparisons use the same camera
+path, output resolution, render scale, texture settings and exposure,
+and unset one variable at a time (or launch normally for the stock
+baseline). Leave the optional presentation sharpener off.
+
+The log reports selected rule counts for translated/cache-loaded target
+shaders; a replacement shader can still supersede that code. Runtime
+binding logs report actual resources, not just requested render scale.
+These are experimental quality changes, not DLSS Preset M equivalence,
+and Windows/GPU image quality must be tested. No memory/streaming
+optimization or independent frame generation is included.

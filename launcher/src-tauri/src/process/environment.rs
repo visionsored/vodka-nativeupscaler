@@ -309,6 +309,17 @@ pub(super) fn build(
     } else {
         Values::new()
     };
+    // Native shader rules are launch-time and cannot be shared with a
+    // run that may switch to external upscalers. The Windows launcher
+    // strips managed inherited LARP_UPSCALER, so explicitly pin the
+    // saved native setting when the user requests experimental TAAU.
+    if saved_settings.get("upscaler").map(String::as_str) == Some("off")
+        && ["VODKA_TAAU_RECONSTRUCTION", "VODKA_TAAU_HISTORY",
+            "VODKA_TAAU_SUBPIXEL", "VODKA_TAAU_NATIVE_SHARPEN"]
+            .iter().any(|key| std::env::var(key).is_ok_and(|v| matches!(v.as_str(), "detail" | "responsive" | "soft" | "crisp")))
+    {
+        child.env("LARP_UPSCALER", "off");
+    }
     let xess_fg_mult = if saved_settings.get("frame_generator").map(String::as_str) == Some("xess")
     {
         match ctx

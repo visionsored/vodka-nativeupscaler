@@ -107,7 +107,7 @@ mod partial_wave_tests;
 #[cfg(test)]
 mod buffer_tests;
 pub(crate) mod by_hash;
-pub use by_hash::{classifier_uint, code_key, rules_for};
+pub use by_hash::{classifier_uint, code_key, native_taau_rule_count, rules_for};
 pub mod sites;
 mod container;
 mod counted;
