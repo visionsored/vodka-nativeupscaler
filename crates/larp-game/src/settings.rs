@@ -553,7 +553,7 @@ pub const SETTINGS: &[Setting] = &[
         key: "upscaler",
         page: Page::Picture,
         label: "Upscaler",
-        about: "Game Default (TAAU) uses the game's upscaler. At 1920x1080 it renders at 1280x720. Select DLSS, FSR or XeSS to change the render scale.",
+        about: "Game Default (TAAU) uses the game's upscaler. Use TAAU render scale for the title's own ratio; external upscalers use Upscaler mode.",
         target: Target::Upscaler,
         choices: &[c("off", 0.0), c("dlss", 1.0), c("fsr", 2.0), c("xess", 3.0)],
         when: When::Reset,
@@ -807,8 +807,8 @@ pub const SETTINGS: &[Setting] = &[
     Setting {
         key: "scaling_mode",
         page: Page::Picture,
-        label: "Render scale (title's)",
-        about: "The title's own render size as a part of the output size; while DLSS or FSR upscales its size is used instead.",
+        label: "TAAU render scale",
+        about: "The title's own render ratio. Default preserves the game setting. External upscalers have their own mode.",
         // advancedGraphics.scalingMode: frame_render_ratio_by_mode_q.
         target: field(0x594, Kind::I32),
         choices: &[

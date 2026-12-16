@@ -1548,6 +1548,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn native_scale_preserves_default_and_uses_title_ratio_enum() {
+        let read = |text: &str| {
+            let mut opts = options(Path::new("settings.ini"), &file::File::parse(text));
+            let opt = opts.iter_mut().find(|o| o.def.key == "scaling_mode").unwrap();
+            opt.env = None;
+            opt.written()
+        };
+        let def = SETTINGS.iter().find(|d| d.key == "scaling_mode").unwrap();
+        assert_eq!(def.target, Target::Field { at: 0x594, kind: Kind::I32 });
+        assert_eq!(def.when, When::Reset);
+        assert_eq!(read("upscaler = off\n"), None);
+        assert_eq!(read("upscaler = off\nscaling_mode = 1/2\n"), Some(1.0));
+        assert_eq!(read("upscaler = off\nscaling_mode = 2/3\n"), Some(2.0));
+        assert_eq!(read("upscaler = off\nscaling_mode = 3/4\n"), Some(3.0));
+        assert_eq!(read("upscaler = off\nscaling_mode = 4/5\n"), Some(4.0));
+        assert_eq!(read("upscaler = off\nscaling_mode = 3/4\nscaling_mode = default\n"), None);
+    }
+
+    #[test]
     fn upscaler_mode_keeps_auto_distinct_from_every_explicit_choice() {
         let read = |text: &str| {
             let mut opts = options(Path::new("settings.ini"), &file::File::parse(text));

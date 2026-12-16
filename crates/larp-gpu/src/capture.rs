@@ -29,7 +29,7 @@ pub(crate) fn scene_only() -> bool {
 /// Metadata-only capture for native upscaler research. The normal capture
 /// can hold textures and allocate large GPU readback buffers; keep those
 /// paths off when only the operation and binding listing is needed.
-fn ops_only() -> bool {
+pub(crate) fn ops_only() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var("LARP_CAPTURE_OPS_ONLY").as_deref() == Ok("1"))
 }

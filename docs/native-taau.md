@@ -63,3 +63,32 @@ history allocations or save-file changes. Preserve stock TAAU by default.
 
 V0.1 has added diagnostics and a shortlist tool; no game capture or GPU
 timing has been collected here. The exact native TAAU shader is unconfirmed.
+
+## V0.2 — native scale control
+
+Upstream already had a title-side ratio control hidden in Advanced. This
+phase promotes the existing `scaling_mode` field to Upscaling & Frame Gen,
+labels it TAAU render scale and disables the launcher control when an
+external upscaler is selected. It retains the existing settings.ini key,
+enum values, frame-reset path and F10 control, rather than inventing a
+second scaling parameter or applying raw game code patches.
+
+Example settings in the existing picture section:
+
+```ini
+upscaler = off
+scaling_mode = 3/4
+```
+
+Auto/default leaves the title alone. Try 1/2 (50%), 2/3 (66.7%),
+3/4 (75%) and 4/5 (80%) before higher ratios. These are the game's existing
+enum selections, not a guarantee of effective TAAU dispatch dimensions.
+Use the V0.1 capture to verify both dimensions and allocation behavior.
+No new custom ratios, render-pool modifications or forced native overrides
+have been implemented. Existing high ratios are unchanged and are not
+certified to fit the 8 GB budget. The stock setting remains the fallback.
+Unit coverage checks enum mapping/default behavior; no live validation
+has taken place.
+
+V0.2 also avoids the normal present's listed-frame synchronization when
+metadata-only capture is selected.
