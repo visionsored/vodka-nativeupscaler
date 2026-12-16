@@ -1,4 +1,4 @@
-name: Native TAAU diagnostic build
+name: Native TAAU preview release
 on:
   workflow_dispatch:
   push:
@@ -35,3 +35,76 @@ jobs:
           name: native-taau-diagnostic-core
           path: native-taau-diagnostic/
           if-no-files-found: error
+
+  portable:
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install pnpm
+        run: npm install --global pnpm@11.21.0
+      - name: Build and verify portable release
+        shell: powershell
+        run: .\scripts\build-release.ps1 -SkipInstaller
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-taau-portable
+          path: |
+            dist/vodka-win64.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+  publish:
+    if: github.ref == 'refs/heads/native-taau/v0.6-probe'
+    needs: [diagnostics, portable]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-taau-portable
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-taau-diagnostic-core
+          path: diagnostic
+      - name: Verify and package assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s release/vodka-win64.zip
+          test -s diagnostic/vodka.exe
+          test -s diagnostic/native-taau.md
+          (cd release && sha256sum --check SHA256SUMS.txt)
+          (cd diagnostic && zip -q -r ../release/native-taau-diagnostic-core.zip .)
+          (cd release && sha256sum vodka-win64.zip native-taau-diagnostic-core.zip > SHA256SUMS.txt)
+      - name: Publish preview to this fork
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="native-taau-v0.5-preview-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          cat > notes.md <<'EOF'
+          Experimental native TAAU preview based on VODKA 0.7.6.
+
+          **V0.5 shader tuning and V0.6 diagnostic probe; independent native frame generation is not implemented.**
+          Windows build and shader-rule tests must pass before publication. Image quality, gameplay, VRAM and performance remain unverified.
+
+          Assets:
+          - vodka-win64.zip: standard portable launcher and core; use this for ordinary play and performance measurements.
+          - native-taau-diagnostic-core.zip: separate diagnostics-enabled core and research instructions. Use only in an isolated copy of the portable installation for capturing native resource bindings.
+          - SHA256SUMS.txt: checksums for both ZIPs.
+
+          Extract into a new directory, do not overwrite an existing installation or save files, and do not use the upstream updater to update this preview.
+          The native shader tuning options are disabled by default. See native-taau.md in the diagnostic archive.
+          EOF
+          gh release create "$tag" release/vodka-win64.zip release/native-taau-diagnostic-core.zip release/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Native TAAU V0.5 Preview / V0.6 Probe" --notes-file notes.md
