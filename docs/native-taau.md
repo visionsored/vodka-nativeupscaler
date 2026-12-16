@@ -288,3 +288,17 @@ binding logs report actual resources, not just requested render scale.
 These are experimental quality changes, not DLSS Preset M equivalence,
 and Windows/GPU image quality must be tested. No memory/streaming
 optimization or independent frame generation is included.
+
+
+Run `powershell -NoProfile -File .\Launch-Native-TAAU-V010.ps1`
+from the extracted portable directory, with all other VODKA launchers
+closed. If PowerShell blocks the script solely because it was downloaded,
+review its contents, then use a process-scoped execution-policy override.
+For a control run: launch normally in a fresh terminal. For A/B comparisons
+the script accepts `-Reconstruction off`, `-History responsive` or
+`-History off`, `-Subpixel off`, and `-Sharpen crisp` or `-Sharpen off`.
+Binding logs are opt-in and rate-limited per target program to one per
+300 presented frames; they include title texture views and graphics
+targets where resolvable. A successful bind means the pipeline was
+prepared; it does not prove execution on the GPU. Use the existing
+diagnostic operation capture when the recorded dimensions are ambiguous.

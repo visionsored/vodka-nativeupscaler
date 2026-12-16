@@ -6136,7 +6136,87 @@ impl State {
         if CAST_USE.with_borrow(|c| c.both) {
             crate::formatviews::both_ways(&p.name);
         }
+        // Opt-in, release-compatible, CPU metadata only. Log actual bindings
+        // after successful preparation rather than inferred render scale.
+        self.native_taau_bind_note(p, compute);
         true
+    }
+
+    fn native_taau_bind_note(&self, p: &HostPipeline, compute: bool) {
+        use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        if !*ON.get_or_init(|| std::env::var("VODKA_TAAU_LOG").as_deref() == Ok("1")
+            && std::env::var("LARP_UPSCALER").as_deref() == Ok("off")) {
+            return;
+        }
+        static NEXT: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
+        for stage in &p.stages {
+            let index = match stage.shader.hash.as_str() {
+                "22f4971293b8fdcc" => 0,
+                "df11dcd012cd7382" => 1,
+                "5d95d7d0aba73426" => 2,
+                "b9a8f6f7041f85aa" => 3,
+                _ => continue,
+            };
+            let frame = crate::queue::presented();
+            let next = NEXT[index].load(Relaxed);
+            if frame < next || NEXT[index].compare_exchange(next, frame.saturating_add(300), Relaxed, Relaxed).is_err() {
+                continue;
+            }
+            let texture = |r: This| {
+                crate::resource::host_made(r).and_then(|resource| {
+                    // SAFETY: a live resource, as in the diagnostics describe().
+                    let d = unsafe { resource.GetDesc() };
+                    (d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D).then(||
+                        format!("{}x{} f{} resource={r:?}", d.Width, d.Height, d.Format.0))
+                })
+            };
+            let roots = self.roots_ref(compute);
+            let mut bindings = Vec::new();
+            let mut describe_table = |kind: &str, slot: u8, dwords: u64| {
+                let Some(Root::Table(table)) = roots.get(usize::from(slot)) else { return };
+                let handle = table.wrapping_add(dwords * 4);
+                let desc = match crate::descriptor::view(handle) {
+                    Some(View::Shader(r, _)) | Some(View::Unordered(r, ..)) => texture(r as This),
+                    Some(View::Placed(_, r, d)) => Some(format!(
+                        "{}x{} f{} placed={:#x}", u64::from(r[4]) | u64::from(r[5]) << 32,
+                        r[6], r[8], u64::from(d[10]) | u64::from(d[11]) << 32)),
+                    _ => None,
+                };
+                if let Some(desc) = desc {
+                    let entry = format!("{kind} s{slot}+{dwords}: {desc}");
+                    if !bindings.contains(&entry) {
+                        bindings.push(entry);
+                    }
+                }
+            };
+            let t = stage.translated();
+            for u in &t.used {
+                if u.root == RootType::Table && matches!(u.kind, ResourceType::Srv | ResourceType::Uav) {
+                    describe_table(if u.kind == ResourceType::Srv { "srv" } else { "uav" },
+                        u.slot, u64::from(u.table_offset_dwords));
+                }
+            }
+            for &(_, slot, entry, _, _) in &stage.promoted_table_srvs {
+                describe_table("srv", slot, u64::from(entry)*8);
+            }
+            for &(_, slot, entry, _, _) in &stage.promoted_table_uavs {
+                describe_table("uav", slot, u64::from(entry)*8);
+            }
+            for (kind, bundle) in [("srv", &stage.promoted_bundle), ("uav", &stage.promoted_uav_bundle)] {
+                if let Some(bundle) = bundle {
+                    for &(_, _, slot, entry, _) in &bundle.entries {
+                        describe_table(kind, slot, u64::from(entry)*8);
+                    }
+                }
+            }
+            let targets: Vec<_> = if compute { Vec::new() } else {
+                self.targets.iter().filter_map(|&t| texture(t as This)).collect()
+            };
+            tracing::info!(hash = %stage.shader.hash, frame, ?bindings, ?targets,
+                replacement = t.replaced,
+                "native TAAU: successful bind (title views, not GPU readback)");
+        }
     }
 
     /// Binds a root UAV: a raw unordered access view of the title buffer's
