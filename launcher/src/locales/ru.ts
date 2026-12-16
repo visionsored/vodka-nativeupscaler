@@ -1,5 +1,8 @@
 // English keys are also the fallback strings used by the launcher.
 export default {
+  "Game Default (TAAU) only. Auto preserves the title setting. Higher ratios can increase VRAM and GPU load.": "Только для Game Default (TAAU). Авто сохраняет настройку игры. Более высокие значения могут увеличить расход VRAM и нагрузку на GPU.",
+  "Select Game Default (TAAU) to adjust the native render ratio.": "Выберите Game Default (TAAU), чтобы настроить нативный масштаб рендеринга.",
+  "TAAU render scale": "Масштаб рендеринга TAAU",
   "Native TAAU sharpness": "Резкость нативного TAAU",
   "Auto: enhanced 75%. Default: stock TAAU. Off: no sharpening. Restart the game to apply changes.": "Авто: улучшенный профиль 75%. По умолчанию: исходный TAAU. Выкл.: без повышения резкости. Для применения изменений перезапустите игру.",
   "Select Game Default (TAAU) to adjust native sharpening.": "Выберите Game Default (TAAU), чтобы настроить нативную резкость.",

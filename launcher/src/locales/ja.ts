@@ -1,6 +1,9 @@
 // Full Japanese (ja) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "Game Default (TAAU) only. Auto preserves the title setting. Higher ratios can increase VRAM and GPU load.": "Game Default (TAAU) 専用。自動ではゲームの設定を維持します。比率を上げるとVRAM使用量とGPU負荷が増える場合があります。",
+  "Select Game Default (TAAU) to adjust the native render ratio.": "ネイティブのレンダー比率を調整するには Game Default (TAAU) を選択してください。",
+  "TAAU render scale": "TAAU レンダースケール",
   "Native TAAU sharpness": "ネイティブ TAAU のシャープネス",
   "Auto: enhanced 75%. Default: stock TAAU. Off: no sharpening. Restart the game to apply changes.": "自動: 強化プロファイル75%。既定: 元のTAAU。オフ: シャープ化なし。変更の適用にはゲームの再起動が必要です。",
   "Select Game Default (TAAU) to adjust native sharpening.": "ネイティブのシャープネスを調整するには Game Default (TAAU) を選択してください。",

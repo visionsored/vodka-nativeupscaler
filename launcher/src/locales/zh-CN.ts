@@ -1,5 +1,8 @@
 // Simplified Chinese launcher translations — originally contributed by @megumiss (PR #137).
 export default {
+  "Game Default (TAAU) only. Auto preserves the title setting. Higher ratios can increase VRAM and GPU load.": "仅适用于 Game Default (TAAU)。自动保留游戏设置。较高比例可能增加显存占用和 GPU 负载。",
+  "Select Game Default (TAAU) to adjust the native render ratio.": "选择 Game Default (TAAU) 以调整原生渲染比例。",
+  "TAAU render scale": "TAAU 渲染比例",
   "Native TAAU sharpness": "原生 TAAU 锐度",
   "Auto: enhanced 75%. Default: stock TAAU. Off: no sharpening. Restart the game to apply changes.": "自动：75% 增强预设。默认：原始 TAAU。关闭：不锐化。更改需要重启游戏。",
   "Select Game Default (TAAU) to adjust native sharpening.": "选择 Game Default (TAAU) 以调整原生锐度。",

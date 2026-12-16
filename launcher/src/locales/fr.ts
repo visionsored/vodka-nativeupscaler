@@ -1,6 +1,9 @@
 // Traduction française du lanceur VODKA.
 // La clé est le texte anglais source ; utilisez les mêmes arguments numérotés ({0}, {1}…) dans la traduction.
 export default {
+  "Game Default (TAAU) only. Auto preserves the title setting. Higher ratios can increase VRAM and GPU load.": "Uniquement pour Game Default (TAAU). Auto conserve le réglage du jeu. Des ratios plus élevés peuvent augmenter la consommation de VRAM et la charge GPU.",
+  "Select Game Default (TAAU) to adjust the native render ratio.": "Sélectionne Game Default (TAAU) pour régler le ratio de rendu natif.",
+  "TAAU render scale": "Échelle de rendu TAAU",
   "Native TAAU sharpness": "Netteté TAAU native",
   "Auto: enhanced 75%. Default: stock TAAU. Off: no sharpening. Restart the game to apply changes.": "Auto : profil amélioré à 75 %. Par défaut : TAAU d’origine. Désactivé : sans accentuation. Redémarre le jeu pour appliquer les changements.",
   "Select Game Default (TAAU) to adjust native sharpening.": "Sélectionne Game Default (TAAU) pour régler la netteté native.",

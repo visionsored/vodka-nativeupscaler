@@ -1,4 +1,7 @@
 export default {
+  "Game Default (TAAU) only. Auto preserves the title setting. Higher ratios can increase VRAM and GPU load.": "Tylko Game Default (TAAU). Auto zachowuje ustawienie gry. Wyższe proporcje mogą zwiększać zużycie VRAM i obciążenie GPU.",
+  "Select Game Default (TAAU) to adjust the native render ratio.": "Wybierz Game Default (TAAU), aby dostosować natywną proporcję renderowania.",
+  "TAAU render scale": "Skala renderowania TAAU",
   "Native TAAU sharpness": "Natywna ostrość TAAU",
   "Auto: enhanced 75%. Default: stock TAAU. Off: no sharpening. Restart the game to apply changes.": "Auto: ulepszony profil 75%. Domyślne: oryginalne TAAU. Wył.: bez wyostrzania. Uruchom grę ponownie, aby zastosować zmiany.",
   "Select Game Default (TAAU) to adjust native sharpening.": "Wybierz Game Default (TAAU), aby dostosować natywną ostrość.",
