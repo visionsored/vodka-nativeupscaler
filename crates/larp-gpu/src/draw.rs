@@ -7317,6 +7317,67 @@ impl State {
                     let _ = write!(text, " [heap {index}: {slot}]");
                 }
             }
+            // Opt-in V0.6 binding research; no guide copies or FG submission.
+            if crate::capture::ops_only()
+                && crate::capture::native_taau_guides()
+                && matches!(stage.shader.hash.as_str(),
+                    "22f4971293b8fdcc" | "df11dcd012cd7382" |
+                    "5d95d7d0aba73426" | "e535cfd7baac93b8" |
+                    "dfd921deb14c6503" | "b9a8f6f7041f85aa")
+            {
+                let roots = self.roots_ref(compute);
+                let mut binding = |kind: &str, slot: u8, entry: u32, param: u32| {
+                    let view = match roots.get(usize::from(slot)) {
+                        Some(Root::Table(table)) => crate::descriptor::view(
+                            table.wrapping_add(u64::from(entry) * 32)),
+                        _ => None,
+                    };
+                    let _ = write!(text, " [taau {kind} root{param} s{slot}+{}: {}]",
+                        u64::from(entry) * 8, describe(view.as_ref()));
+                    if let Some(View::Constant(address, size)) = view {
+                        crate::capture::native_taau_constants(&mut text, address, u64::from(size));
+                    }
+                };
+                for &(_, slot, entry, _, param) in &stage.promoted_srvs {
+                    binding("raw-srv", slot, entry, param as u32);
+                }
+                for &(_, slot, entry, _, param) in &stage.promoted_table_srvs {
+                    binding("srv", slot, entry, param as u32);
+                }
+                for &(_, slot, entry, _, param) in &stage.promoted_table_uavs {
+                    binding("uav", slot, entry, param as u32);
+                }
+                for &(slot, entry, param) in &stage.promoted_cbvs {
+                    binding("cbv", slot, entry, param as u32);
+                }
+                for (kind, bundle) in [
+                    ("srv-bundle", &stage.promoted_bundle),
+                    ("uav-bundle", &stage.promoted_uav_bundle),
+                ] {
+                    if let Some(bundle) = bundle {
+                        for &(_, _, slot, entry, _) in &bundle.entries {
+                            binding(kind, slot, entry, bundle.param as u32);
+                        }
+                    }
+                }
+                for u in &t.used {
+                    if u.root == RootType::Table && u.table_offset_dwords % 8 == 0 {
+                        binding("title-table", u.slot, u.table_offset_dwords / 8, u32::MAX);
+                    }
+                }
+                for (slot, root) in roots.iter().enumerate() {
+                    if let Root::Constants(words) = root {
+                        let _ = write!(text, " [taau constants s{slot}: {:08x?}]",
+                            &words[..words.len().min(64)]);
+                    }
+                }
+                for &(slot, _) in &stage.root_cbvs {
+                    if let Some(Root::View(address, size)) = roots.get(usize::from(slot)) {
+                        let _ = write!(text, " [taau root-cbv s{slot}]");
+                        crate::capture::native_taau_constants(&mut text, *address, *size as u64);
+                    }
+                }
+            }
             for &(slot, _) in stage.root_cbvs.iter().chain(&stage.root_srvs).chain(&stage.root_uavs) {
                 if let Some(Root::View(address, _)) = self.roots_ref(compute).get(usize::from(slot)) {
                     let host = crate::shadow::find(*address, 1)

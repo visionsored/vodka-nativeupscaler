@@ -1547,6 +1547,9 @@ pub(crate) fn probe(
     list: &ID3D12GraphicsCommandList,
     texture: &ID3D12Resource,
 ) -> Option<ID3D12Resource> {
+    if ops_only() {
+        return None;
+    }
     // SAFETY: a live resource.
     let d = unsafe { texture.GetDesc() };
     if !matches!(d.Format.0, 27..=29 | 87 | 90 | 91) {
@@ -1687,4 +1690,38 @@ mod packed_bgr_tests {
             );
         }
     }
+}
+
+/// Optional, metadata-only native TAAU binding research.
+#[cfg(feature = "diagnostics")]
+pub(crate) fn native_taau_guides() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("VODKA_TAAU_GUIDE_CAPTURE").as_deref() == Ok("1"))
+}
+
+/// Bounded CPU-side snapshot; no GPU readback, not authoritative for
+/// deferred or GPU-written constants.
+#[cfg(feature = "diagnostics")]
+pub(crate) fn native_taau_constants(text: &mut String, address: u64, size: u64) {
+    use std::fmt::Write;
+    let n = (size.min(1024) as usize) & !3;
+    if address == 0 || n == 0 || address.checked_add(n as u64).is_none()
+        || crate::regions::touches_owned(address as usize, n)
+        || crate::regions::touches_taken(address as usize, n)
+        || crate::heapfeed::touches_cards_own(address, n as u64)
+        || !crate::texture::committed(address as *const u8, n)
+    {
+        let _ = write!(text, " [taau cpu-cbv {address:#x} size={size} unavailable]");
+        return;
+    }
+    let mut bytes = vec![0; n];
+    if !crate::host::read_into(address as *const u8, &mut bytes) {
+        let _ = write!(text, " [taau cpu-cbv {address:#x} size={size} unreadable]");
+        return;
+    }
+    let _ = write!(text, " [taau cpu-cbv {address:#x} size={size} snapshot=");
+    for word in bytes.chunks_exact(4) {
+        let _ = write!(text, "{:08x},", u32::from_le_bytes(word.try_into().unwrap()));
+    }
+    text.push(']');
 }

@@ -215,3 +215,28 @@ optimization. Do not combine with the old display sharpener by default.
 
 All presets require a direct native-only launch, are independently opt-in,
 and are keyed into the existing per-program code-rule cache digest.
+
+
+## V0.6 research: independent frame generation (not yet enabled)
+
+Static analysis establishes the two TAA2 resolve variants, but not the
+actual depth and motion-vector resources or their coordinate convention,
+jitter, active extents, reset/cut behavior or camera timing. The existing
+external-upscaler FG handoff requires those exact values. Do not remove
+its guard or fabricate guide metadata.
+
+A diagnostics build now logs the six identified native programs' actual
+title-side descriptor bindings, promoted mappings, dimensions and formats
+in the existing on-demand operation capture. Bounded CPU constant
+snapshots may be stale for deferred writes. Metadata-only mode skips the
+pixel readback probe. No FG backend is enabled or guide copies allocated
+by this addition.
+
+For an isolated diagnostic run set `LARP_CAPTURE` to an existing empty
+directory, `LARP_CAPTURE_OPS_ONLY=1`, `VODKA_TAAU_GUIDE_CAPTURE=1`,
+`LARP_UPSCALER=off`. Leave shader-tuning variables unset for this run.
+Use actual 2560x1440 output, frame warp off, and FG off. Press F7 in-world
+while standing still, then once while moving the camera. Collect the
+resulting `frame-*-ops.txt` and launcher/runtime log.
+This is a binding investigation, not a performance benchmark or a completed
+FG implementation. Build and runtime verification on Windows are pending.
