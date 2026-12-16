@@ -1,0 +1,37 @@
+name: Native TAAU diagnostic build
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - native-taau/v0.6-probe
+permissions:
+  contents: read
+jobs:
+  diagnostics:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check shader tuning rules
+        run: cargo test --locked -p larp-shader --lib native_taau_tests
+      - name: Check capture scanner
+        run: python -m unittest discover -s scripts/tests -p test_native_taau_scan.py
+      - name: Build Windows diagnostic core
+        run: cargo build --release --locked -p larp --features diagnostics --target x86_64-pc-windows-msvc
+      - name: Package diagnostic core
+        shell: pwsh
+        run: |
+          $bin = 'target/x86_64-pc-windows-msvc/release'
+          New-Item -ItemType Directory -Force -Path 'native-taau-diagnostic' | Out-Null
+          Copy-Item "$bin/vodka.exe" 'native-taau-diagnostic'
+          if (Test-Path "$bin/shader-replace") {
+            Copy-Item "$bin/shader-replace" 'native-taau-diagnostic' -Recurse
+          }
+          Copy-Item 'docs/native-taau.md' 'native-taau-diagnostic'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-taau-diagnostic-core
+          path: native-taau-diagnostic/
+          if-no-files-found: error
