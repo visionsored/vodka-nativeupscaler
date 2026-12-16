@@ -26,6 +26,14 @@ pub(crate) fn scene_only() -> bool {
     *SCENE.get_or_init(|| std::env::var_os("LARP_CAPTURE_SCENE").is_some_and(|v| v != "0" && !v.is_empty()))
 }
 
+/// Metadata-only capture for native upscaler research. The normal capture
+/// can hold textures and allocate large GPU readback buffers; keep those
+/// paths off when only the operation and binding listing is needed.
+fn ops_only() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LARP_CAPTURE_OPS_ONLY").as_deref() == Ok("1"))
+}
+
 fn full_res() -> bool {
     static FULL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *FULL.get_or_init(|| std::env::var_os("LARP_CAPTURE_FULLRES").is_some_and(|v| v != "0" && !v.is_empty()))
@@ -66,7 +74,11 @@ pub fn key() {
     }
     let frame = crate::queue::presented() + 3;
     NOW.store(frame, std::sync::atomic::Ordering::Relaxed);
-    tracing::debug!(frame, "capture key: this frame is captured with its targets");
+    if ops_only() {
+        tracing::debug!(frame, "capture key: this frame's operation metadata is captured without target readbacks");
+    } else {
+        tracing::debug!(frame, "capture key: this frame is captured with its targets");
+    }
 }
 
 /// The capture that what is recorded now belongs to, `window` being the
@@ -248,6 +260,9 @@ pub(crate) fn frame_drew(frame: u64, world: bool) {
 
 /// Whether frame `n` is saved.
 pub(crate) fn wanted(n: u64) -> bool {
+    if ops_only() {
+        return false;
+    }
     // Before the world, with `LARP_CAPTURE_WORLD`: every 16th frame too
     // (small pictures of menus, loading screens and title cards).
     let before_world = world_on() && n.is_multiple_of(16) && WORLD.load(std::sync::atomic::Ordering::Relaxed) == u64::MAX;
@@ -467,6 +482,9 @@ static TARGETS: std::sync::Mutex<Vec<(usize, std::sync::Arc<crate::resource::Hos
 /// every captured frame ([`recorded`]).
 #[cfg(feature = "diagnostics")]
 fn dumped(window: u64) -> bool {
+    if ops_only() {
+        return false;
+    }
     static ALL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     // `recorded` first: its `listed` is what finds the file.
     recorded(window).is_some_and(|frame| {
@@ -493,6 +511,9 @@ pub(crate) fn note_target(resource: crate::object::This) {
 #[cfg(feature = "diagnostics")]
 /// At the present of frame `frame`: saves the noted targets.
 pub(crate) fn dump_targets(frame: u64) {
+    if ops_only() {
+        return;
+    }
     let targets = std::mem::take(&mut *TARGETS.lock().unwrap_or_else(|e| e.into_inner()));
     let Some(host) = crate::host::host() else { return };
     for (i, (resource, copy)) in targets.iter().enumerate() {
