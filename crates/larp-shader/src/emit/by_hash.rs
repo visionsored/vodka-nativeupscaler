@@ -132,6 +132,55 @@ fn water_tap_rules(
         .filter(move |r| r.len == len && r.fnv == fnv && enabled())
 }
 
+// The uploaded 1.0.2.1 CS_TAA2_Sharpen program (5d95d7d0aba73426).
+// The GFX10 instructions and their translated DXIL agree: the native
+// five-tap filter computes a negative lobe from -(0.125 + 0.075 * title
+// strength) * sqrt(local contrast ratio). Preserve all sampling, exposure,
+// alpha and store math. Only the two inline float literals change.
+// Exact code length and FNV key, as for all other code rules.
+const TAAU_SHARP_SOFT: &[Code] = &[
+    Code {
+        len: 768, fnv: 0xb303_3842_acf0_677b,
+        from: 0x1ec, to: 0x1f0, words: &[0xbdcc_cccd], // -0.10
+        every_host: true,
+    },
+    Code {
+        len: 768, fnv: 0xb303_3842_acf0_677b,
+        from: 0x20c, to: 0x210, words: &[0xbd4c_cccd], // -0.05
+        every_host: true,
+    },
+];
+
+// This is launch-time, not a live control. Require the explicit native-only
+// launch override so a normal DLSS/FSR/XeSS run cannot select the code rules.
+fn native_taau_launch() -> bool {
+    static NATIVE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *NATIVE.get_or_init(|| std::env::var("LARP_UPSCALER").ok()
+        .is_some_and(|v| v.trim().eq_ignore_ascii_case("off")))
+}
+
+fn taau_sharp_profile() -> &'static [Code] {
+    static RULES: std::sync::OnceLock<&'static [Code]> = std::sync::OnceLock::new();
+    RULES.get_or_init(|| {
+        if !native_taau_launch() {
+            return &[];
+        }
+        let profile = std::env::var("VODKA_TAAU_NATIVE_SHARPEN").ok();
+        select_taau_sharp(profile.as_deref())
+    })
+}
+
+fn select_taau_sharp(value: Option<&str>) -> &'static [Code] {
+    match value {
+        Some("soft") => TAAU_SHARP_SOFT,
+        _ => &[],
+    }
+}
+
+fn taau_sharp_rules(len: usize, fnv: u64, rules: &'static [Code]) -> impl Iterator<Item = &'static Code> {
+    rules.iter().filter(move |r| r.len == len && r.fnv == fnv)
+}
+
 const S_NOP: u32 = 0xBF80_0000;
 
 /// The rules for a program's GFX10 code as stored, on this host, in the table's
@@ -143,6 +192,7 @@ pub(super) fn code_rules(code: &[u8]) -> impl Iterator<Item = &'static Code> {
 fn code_rules_for(len: usize, fnv: u64) -> impl Iterator<Item = &'static Code> {
     code_rules_with(len, fnv, sun_tile_pack)
         .chain(water_tap_rules(len, fnv, water_taps_enabled))
+        .chain(taau_sharp_rules(len, fnv, taau_sharp_profile()))
 }
 
 fn code_rules_with(
@@ -1262,5 +1312,30 @@ mod tiled_shadow_tests {
             Some(&OptProfile::Aggressive)
         );
         assert_eq!(parsed.wildcard, Some(OptProfile::Standard));
+    }
+}
+
+#[cfg(test)]
+mod native_taau_tests {
+    use super::*;
+
+    #[test]
+    fn native_sharpen_is_explicit_and_exactly_scoped() {
+        for value in [None, Some("off"), Some("default"), Some("unknown")] {
+            assert!(select_taau_sharp(value).is_empty());
+        }
+        let profile = select_taau_sharp(Some("soft"));
+        assert_eq!(profile.len(), 2);
+        let key = 0xb303_3842_acf0_677b;
+        assert_eq!(taau_sharp_rules(768, key, profile).count(), 2);
+        assert_eq!(taau_sharp_rules(772, key, profile).count(), 0);
+        assert_eq!(taau_sharp_rules(768, key ^ 1, profile).count(), 0);
+        let mut bytes = vec![0u8; 768];
+        apply_code_rules(&mut bytes, taau_sharp_rules(768, key, profile));
+        assert_eq!(&bytes[0x1ec..0x1f0], &(-0.10_f32).to_le_bytes());
+        assert_eq!(&bytes[0x20c..0x210], &(-0.05_f32).to_le_bytes());
+        let mut feed = Feed(blake3::Hasher::new());
+        assert!(feed_replacements(&mut feed, taau_sharp_rules(768, key, profile)));
+        assert!(!feed_replacements(&mut Feed(blake3::Hasher::new()), taau_sharp_rules(768, key ^ 1, profile)));
     }
 }

@@ -128,3 +128,32 @@ the one-plane path and for V0.4–V0.6, identify the actual native passes
 and their inputs from a V0.1 capture. The presentation shader is not
 expected to alter motion rejection or eliminate temporal ghosting.
 This prototype has not been compiled or run on D3D12 here.
+
+## V0.3 native pass refinement (after shader upload)
+
+Static inspection of the supplied compiled native and translated shader
+containers establishes the exact five-tap CS_TAA2_Sharpen program. It
+reads a color texture, an exposure-like scalar texture and existing
+constant buffers, and writes one RGBA UAV. Its original lobe is
+`-(0.125 + 0.075 * title_strength) * sqrt(local_contrast_ratio)`.
+The existing alpha/exposure transformations are preserved.
+
+The optional native-only soft preset changes two float literals through the
+existing exact-code replacement registry (length 768, FNV-1a
+b3033842acf0677b). The shader itself continues to perform all of the work;
+no extra dispatch, resource, memory allocation or presentation draw is
+introduced. The existing per-program replacement digest separates cache
+entries. The original code remains selected unless explicitly requested.
+
+Direct core launch environment (before process start):
+
+```powershell
+$env:LARP_UPSCALER = 'off'
+$env:VODKA_TAAU_NATIVE_SHARPEN = 'soft'
+Remove-Item Env:VODKA_TAAU_SHARPEN -ErrorAction SilentlyContinue
+```
+
+This is a conservative A/B candidate, not a GPU-tested quality improvement.
+The native pass has to execute for the preset to have an effect.
+The display-only prototype is still available separately, but do not
+combine it with the native filter during validation.
