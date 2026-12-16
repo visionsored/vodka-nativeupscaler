@@ -229,6 +229,32 @@ fn taau_history_rules(len: usize, fnv: u64, enabled: bool) -> impl Iterator<Item
     TAAU_HISTORY_RESPONSIVE.iter().filter(move |r| enabled && r.len == len && r.fnv == fnv)
 }
 
+// V0.7: spatial reconstruction of PS_TAA2_SpatialUpscale. The five
+// bilinear taps implement a normalized separable cubic (a=-0.5). Update
+// both axes and all four coefficients together to a=-1. No extra reads;
+// positions, central-tap interpolation and the original normalization
+// remain in place. Opt-in because negative lobes can ring at edges.
+const TAAU_SPATIAL_DETAIL: &[Code] = &[
+    Code { len: 768, fnv: 0xc0a208da32de12e2, from: 0x94, to: 0x98, words: &[0x0e0c00f2], every_host: true },
+    Code { len: 768, fnv: 0xc0a208da32de12e2, from: 0xa8, to: 0xac, words: &[0x40000000], every_host: true },
+    Code { len: 768, fnv: 0xc0a208da32de12e2, from: 0xb8, to: 0xbc, words: &[0x8c1e0100], every_host: true },
+    Code { len: 768, fnv: 0xc0a208da32de12e2, from: 0xc4, to: 0xc8, words: &[0x3f800000], every_host: true },
+    Code { len: 768, fnv: 0xc0a208da32de12e2, from: 0x11c, to: 0x120, words: &[0x0e2c14f2], every_host: true },
+    Code { len: 768, fnv: 0xc0a208da32de12e2, from: 0x12c, to: 0x130, words: &[0x8c42150a], every_host: true },
+    Code { len: 768, fnv: 0xc0a208da32de12e2, from: 0x150, to: 0x154, words: &[0x40000000], every_host: true },
+    Code { len: 768, fnv: 0xc0a208da32de12e2, from: 0x16c, to: 0x170, words: &[0x3f800000], every_host: true },
+];
+
+fn taau_spatial_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| native_taau_launch()
+        && std::env::var("VODKA_TAAU_RECONSTRUCTION").as_deref() == Ok("detail"))
+}
+
+fn taau_spatial_rules(len: usize, fnv: u64, enabled: bool) -> impl Iterator<Item = &'static Code> {
+    TAAU_SPATIAL_DETAIL.iter().filter(move |r| enabled && r.len == len && r.fnv == fnv)
+}
+
 const S_NOP: u32 = 0xBF80_0000;
 
 /// The rules for a program's GFX10 code as stored, on this host, in the table's
@@ -242,6 +268,7 @@ fn code_rules_for(len: usize, fnv: u64) -> impl Iterator<Item = &'static Code> {
         .chain(water_tap_rules(len, fnv, water_taps_enabled))
         .chain(taau_sharp_rules(len, fnv, taau_sharp_profile()))
         .chain(taau_history_rules(len, fnv, taau_history_enabled()))
+        .chain(taau_spatial_rules(len, fnv, taau_spatial_enabled()))
 }
 
 fn code_rules_with(
